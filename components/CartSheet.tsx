@@ -446,18 +446,19 @@ export const CartSheet = () => {
         initial="hidden"
         animate="show"
         exit="exit"
+        style={{ maxHeight: "85dvh" }}
         className="bg-zipdam-surface w-full max-w-md rounded-t-[32px] overflow-hidden pointer-events-auto shadow-2xl relative max-h-[85vh] flex flex-col border-t border-zipdam-border"
       >
         {/* Handle */}
         <div
-          className="w-full flex justify-center pt-3 pb-1"
+          className="w-full flex justify-center pt-3 pb-1 shrink-0"
           onClick={() => setCartOpen(false)}
         >
           <div className="w-12 h-1.5 bg-gray-300 rounded-full"></div>
         </div>
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-zipdam-border flex justify-between items-center">
+        <div className="px-6 py-4 border-b border-zipdam-border flex justify-between items-center shrink-0">
           <h2 className="text-xl font-bold text-zipdam-text">{TH.cart}</h2>
           <button
             onClick={() => setCartOpen(false)}
@@ -479,6 +480,8 @@ export const CartSheet = () => {
           </button>
         </div>
 
+        {/* Scrollable body: admin picker + contact + items */}
+        <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Admin order mode */}
         {isAdmin && (
           <div className="px-6 pt-4">
@@ -589,7 +592,7 @@ export const CartSheet = () => {
         </div>
 
         {/* Items Scroll */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-zipdam-bg/50">
+        <div className="mt-4 p-6 space-y-6 bg-zipdam-bg/50">
           {items.length === 0 ? (
             <div className="text-center py-10 text-zipdam-muted">
               {TH.emptyCart}
@@ -663,9 +666,10 @@ export const CartSheet = () => {
             ))
           )}
         </div>
+        </div>
 
         {/* Footer Totals */}
-        <div className="p-6 bg-zipdam-surface border-t border-zipdam-border pb-10">
+        <div className="shrink-0 p-6 bg-zipdam-surface border-t border-zipdam-border pb-[max(2.5rem,env(safe-area-inset-bottom))]">
           <div className="space-y-2 mb-4 text-sm">
             <div className="flex justify-between text-zipdam-muted">
               <span>{TH.subtotal}</span>
