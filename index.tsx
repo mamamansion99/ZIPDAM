@@ -16,6 +16,8 @@ import { getLiffAuth, initializeLiffAuth } from './lib/liffAuth';
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
 
+const CATALOG_TIMEOUT_MS = 40_000;
+
 function App() {
   const [products, setProducts] = useState<Product[]>([]);
   const [status, setStatus] = useState<CatalogStatus>('loading');
@@ -51,8 +53,12 @@ function App() {
 
   const loadCatalog = useCallback(async () => {
     setStatus('loading');
+    // Without a deadline a stalled backend leaves the skeleton up forever.
+    // A cold Apps Script call has been measured at ~33s, so leave headroom.
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), CATALOG_TIMEOUT_MS);
     try {
-      const res = await fetch('/api/catalog');
+      const res = await fetch('/api/catalog', { signal: controller.signal });
       const data = await res.json();
       if (!res.ok || data?.ok === false || !Array.isArray(data?.products)) {
         throw new Error(data?.error || 'CATALOG_UNAVAILABLE');
@@ -65,6 +71,8 @@ function App() {
       console.error('Failed to load catalog', err);
       setProducts([]);
       setStatus('error');
+    } finally {
+      clearTimeout(timer);
     }
   }, []);
 

@@ -99,6 +99,9 @@ export default async function handler(req, res) {
     }
 
     const normalized = rawProducts.map(normalizeProduct).filter(Boolean);
+    // Apps Script takes 3–30s per call (cold starts), which left the storefront
+    // on skeletons. Let Vercel's CDN answer instead and refresh in the background.
+    res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");
     res.status(200).json({
       ok: payload?.ok !== false,
       products: normalized,
