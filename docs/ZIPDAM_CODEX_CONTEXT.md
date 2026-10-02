@@ -340,7 +340,15 @@ notify the admin but do not send a customer card or accrue loyalty spend.
 ?action=catalog
 ```
 
-Returns active products.
+Returns active products plus `bestSellers`: up to five SKUs with the most
+units sold over the last 30 days, best first. Cancelled/void orders are
+ignored, legacy rows without a SKU are resolved by brand + name, and inactive
+products drop out. Only SKUs are returned, never quantities. The list is kept
+in the Apps Script cache for six hours, and a failure returns `[]` instead of
+breaking the catalog.
+
+`api/catalog.js` turns the list into `bestSellerRank` (1 = best) on each
+product. The storefront badges those products "ขายดี" and lists them first.
 
 ### GET health
 
@@ -405,7 +413,28 @@ templates_delete
 frequent_get
 ```
 
-Calculates frequently purchased products from Orders + OrderItems for the same LINE ID.
+Calculates frequently purchased products from Orders + OrderItems for the same
+LINE ID, skipping cancelled/void orders. Each row carries `SKU`, because
+OrderItems stores Big/Small/Gel as the size while the storefront shows
+millimetres, so brand + size + name never matched.
+
+The response also has `lastOrder`: the newest non-cancelled order with its
+items and quantities, or `null`.
+
+```json
+{
+  "ok": true,
+  "frequent": [{ "SKU": "ONE-0029", "Brand": "Onetouch", "Size": "Big", "Name": "Onetouch แฮปปี้", "count": 9 }],
+  "lastOrder": {
+    "orderId": "OD0681",
+    "createdAt": "2026-09-28T03:00:00.000Z",
+    "items": [{ "SKU": "ONE-0029", "Brand": "Onetouch", "Size": "Big", "Name": "Onetouch แฮปปี้", "qty": 5 }]
+  }
+}
+```
+
+The storefront's "สั่งเหมือนครั้งก่อน" button tops each cart line up to the
+last order's quantity, so pressing it twice never doubles the order.
 
 ### Admin customer-order endpoints
 
@@ -492,6 +521,14 @@ identity.
 ## Resolved spreadsheet issue
 
 The conflicting `OrderItems!B2` ARRAYFORMULA has been removed. Apps Script writes each SKU directly into the inserted order-item row.
+
+## Local preview
+
+LINE Login cannot finish on localhost, so `npm run dev` alone redirects to
+LINE. Open `http://localhost:3000/?preview` instead: `lib/devPreview.ts` signs
+in a sample customer and answers the customer APIs with sample data while the
+real catalog still loads. Orders never leave the browser. The module is only
+imported behind `import.meta.env.DEV`, so production builds do not contain it.
 
 ## Deployment checklist
 

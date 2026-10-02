@@ -98,7 +98,14 @@ export default async function handler(req, res) {
       return;
     }
 
-    const normalized = rawProducts.map(normalizeProduct).filter(Boolean);
+    const bestSellers = Array.isArray(payload?.bestSellers) ? payload.bestSellers.map(String) : [];
+    const normalized = rawProducts
+      .map(normalizeProduct)
+      .filter(Boolean)
+      .map(product => {
+        const rank = bestSellers.indexOf(product.id);
+        return rank >= 0 ? { ...product, bestSellerRank: rank + 1 } : product;
+      });
     // Apps Script takes 3–30s per call (cold starts), which left the storefront
     // on skeletons. Let Vercel's CDN answer instead and refresh in the background.
     res.setHeader("Cache-Control", "public, s-maxage=300, stale-while-revalidate=86400");

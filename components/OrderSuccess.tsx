@@ -2,6 +2,7 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCart } from './CartContext';
 import { TH } from '../lib/i18n';
+import { LoyaltyBar } from './LoyaltyBar';
 
 export const OrderSuccess = () => {
   const { orderSuccess, dismissOrderSuccess } = useCart();
@@ -48,6 +49,9 @@ export const OrderSuccess = () => {
                   </p>
                 )}
               </div>
+              {orderSuccess.loyalty?.eligible && (
+                <LoyaltyBar loyalty={orderSuccess.loyalty} title={TH.loyaltyNow} />
+              )}
               <motion.button
                 whileTap={{ scale: 0.97 }}
                 onClick={dismissOrderSuccess}

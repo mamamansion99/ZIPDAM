@@ -13,6 +13,7 @@ import { ProfileSheet } from './components/ProfileSheet';
 import { TH } from './lib/i18n';
 import { Product } from './types';
 import { getLiffAuth, initializeLiffAuth } from './lib/liffAuth';
+import { PAGE_WIDTH } from './lib/tokens';
 
 type CatalogStatus = 'loading' | 'ready' | 'error';
 
@@ -80,7 +81,7 @@ function App() {
 
   // Mirrors the real 2-column grid so nothing jumps when the catalog lands.
   const renderSkeleton = () => (
-    <div className="px-4 grid grid-cols-2 gap-3" aria-hidden="true">
+    <div className="px-4 grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3" aria-hidden="true">
       {[0, 1, 2, 3].map(i => (
         <div key={i} className="bg-white border border-zipdam-border rounded-2xl p-3 shadow-sm animate-pulse">
           <div className="aspect-square w-full rounded-xl bg-zipdam-border/40 mb-3"></div>
@@ -116,12 +117,12 @@ function App() {
     <CartProvider>
       <FavoritesProvider>
       <main className="min-h-screen pb-24 relative bg-zipdam-bg font-sans text-zipdam-text">
-        <div className="mx-auto w-full max-w-md">
-          <Header
-            displayName={profile.displayName}
-            pictureUrl={profile.pictureUrl}
-            onProfileClick={() => setProfileOpen(true)}
-          />
+        <Header
+          displayName={profile.displayName}
+          pictureUrl={profile.pictureUrl}
+          onProfileClick={() => setProfileOpen(true)}
+        />
+        <div className={PAGE_WIDTH}>
 
           <div className="mt-4 space-y-4">
             {status === 'loading' && renderSkeleton()}
@@ -155,5 +156,13 @@ function App() {
 const rootElement = document.getElementById('root');
 if (rootElement) {
   const root = createRoot(rootElement);
-  root.render(<App />);
+  const render = () => root.render(<App />);
+  if (import.meta.env.DEV && new URLSearchParams(window.location.search).has('preview')) {
+    import('./lib/devPreview').then(({ startDevPreview }) => {
+      startDevPreview();
+      render();
+    });
+  } else {
+    render();
+  }
 }

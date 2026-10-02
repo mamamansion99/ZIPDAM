@@ -18,6 +18,12 @@ export class LiffReauthStartedError extends Error {
   }
 }
 
+/** `npm run dev` with `?preview` only (see lib/devPreview.ts); always false in production builds. */
+const isDevPreview = () =>
+  import.meta.env.DEV &&
+  typeof window !== "undefined" &&
+  Boolean((window as any).__zipdamDevPreview);
+
 export const isRealLineUserId = (value?: string | null) =>
   /^U[0-9a-f]{32}$/i.test(String(value || "").trim());
 
@@ -196,6 +202,7 @@ async function runLiffInitialization(
 export function initializeLiffAuth(
   liffId = getLiffId(),
 ): Promise<LiffAuth | null> {
+  if (isDevPreview()) return Promise.resolve(getLiffAuth());
   if (!initializationPromise) {
     initializationPromise = runLiffInitialization(liffId).catch((error) => {
       initializationPromise = null;
@@ -211,6 +218,16 @@ export async function requireLiffAuth(): Promise<{
   displayName: string;
   pictureUrl?: string;
 }> {
+  if (isDevPreview()) {
+    const auth = getLiffAuth();
+    return {
+      idToken: auth.idToken || "",
+      lineUserId: auth.lineUserId || "",
+      displayName: auth.displayName || "",
+      pictureUrl: auth.pictureUrl,
+    };
+  }
+
   const authError =
     "ไม่สามารถยืนยันบัญชี LINE ได้ กรุณาเปิดหน้านี้ใน LINE แล้วเข้าสู่ระบบอีกครั้ง";
 

@@ -12,6 +12,9 @@ import {
   restartLiffAuth,
 } from '../lib/liffAuth';
 import { Product } from '../types';
+import { LoyaltyProgress } from '../lib/loyalty';
+import { currentPrice, packLabel, sizeLabel } from '../lib/product';
+import { ProductImage } from './ProductImage';
 
 interface ProfileSheetProps {
   open: boolean;
@@ -19,17 +22,6 @@ interface ProfileSheetProps {
   products: Product[];
   displayName?: string;
   pictureUrl?: string;
-}
-
-interface LoyaltyProgress {
-  eligible?: boolean;
-  rewardValue?: string;
-  totalSpend?: number;
-  targetSpend?: number;
-  cycleSpend?: number;
-  remainingSpend?: number;
-  progressPercent?: number;
-  nextCycle?: number;
 }
 
 interface Summary {
@@ -167,7 +159,7 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
   return (
     <AnimatePresence>
       {open && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center">
+        <div className="fixed inset-0 z-50 flex items-end md:items-center md:p-6 justify-center">
           <motion.button
             type="button"
             aria-label="Close profile"
@@ -185,15 +177,21 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
             exit="exit"
             role="dialog"
             aria-label={TH.profileTitle}
-            className="relative bg-zipdam-surface w-full max-w-md rounded-t-[32px] shadow-2xl max-h-[90vh] flex flex-col border-t border-zipdam-border"
+            className="relative bg-zipdam-surface w-full max-w-md md:max-w-lg rounded-t-[32px] md:rounded-[32px] shadow-2xl max-h-[90vh] flex flex-col border-t md:border border-zipdam-border overflow-hidden"
           >
             {/* Identity */}
             <div className="flex items-center gap-3 p-5 border-b border-zipdam-border">
-              <img
-                src={pictureUrl}
-                alt=""
-                className="w-12 h-12 rounded-full border border-zipdam-border object-cover bg-zipdam-surface2"
-              />
+              {pictureUrl ? (
+                <img
+                  src={pictureUrl}
+                  alt=""
+                  className="w-12 h-12 rounded-full border border-zipdam-border object-cover bg-zipdam-surface2"
+                />
+              ) : (
+                <div className="w-12 h-12 rounded-full border border-zipdam-border bg-zipdam-gold/10 text-zipdam-gold text-lg font-bold flex items-center justify-center">
+                  {(displayName || TH.guestName).trim().charAt(0)}
+                </div>
+              )}
               <div className="flex-1 min-w-0">
                 <p className="font-bold text-zipdam-text truncate">{displayName || '-'}</p>
                 <p className="text-[11px] text-zipdam-muted">{TH.profileFromLine}</p>
@@ -302,24 +300,18 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
                     ) : (
                       <ul className="space-y-2">
                         {favoriteProducts.map(product => {
-                          const cleanKey = (product.imageKey || '').trim();
-                          const imageSrc = cleanKey.startsWith('http') ? cleanKey : '';
                           return (
                             <li
                               key={product.id}
                               className="flex items-center gap-3 bg-white border border-zipdam-border rounded-2xl p-2.5"
                             >
-                              <div className="w-12 h-12 shrink-0 rounded-lg bg-gray-50 border border-gray-100 overflow-hidden">
-                                {imageSrc && (
-                                  <img src={imageSrc} alt="" className="w-full h-full object-contain" />
-                                )}
-                              </div>
+                              <ProductImage product={product} className="w-12 h-12 shrink-0 rounded-lg" />
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm font-semibold text-zipdam-text truncate">
                                   {product.name}
                                 </p>
                                 <p className="text-[11px] text-zipdam-muted">
-                                  {product.size} • {formatTHB(product.promoPrice && product.promoPrice > 0 ? product.promoPrice : product.price)}
+                                  {sizeLabel(product) || packLabel(product)} • {formatTHB(currentPrice(product))}
                                 </p>
                               </div>
                               <button

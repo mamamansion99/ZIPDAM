@@ -3,6 +3,14 @@
 import React, { createContext, useContext, useState, useMemo, useEffect } from 'react';
 import { Product, CartItem } from '../types';
 import { getShippingFee } from '../lib/tokens';
+import { currentPrice } from '../lib/product';
+import { LoyaltyProgress } from '../lib/loyalty';
+
+interface OrderSuccessState {
+  orderId?: string;
+  /** Progress returned with the order, already including it. */
+  loyalty?: LoyaltyProgress | null;
+}
 
 interface CartContextType {
   items: CartItem[];
@@ -16,8 +24,8 @@ interface CartContextType {
   isCartOpen: boolean;
   setCartOpen: (open: boolean) => void;
   lastAddedId: string | null;
-  orderSuccess: { orderId?: string } | null;
-  triggerOrderSuccess: (orderId?: string) => void;
+  orderSuccess: OrderSuccessState | null;
+  triggerOrderSuccess: (orderId?: string, loyalty?: LoyaltyProgress | null) => void;
   dismissOrderSuccess: () => void;
 }
 
@@ -30,7 +38,7 @@ export function CartProvider({ children }: { children?: React.ReactNode }) {
   const [cartHydrated, setCartHydrated] = useState(false);
   const [isCartOpen, setCartOpen] = useState(false);
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
-  const [orderSuccess, setOrderSuccess] = useState<{ orderId?: string } | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<OrderSuccessState | null>(null);
 
   useEffect(() => {
     try {
@@ -106,16 +114,17 @@ export function CartProvider({ children }: { children?: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
-  const triggerOrderSuccess = (orderId?: string) => setOrderSuccess({ orderId });
+  const triggerOrderSuccess = (orderId?: string, loyalty?: LoyaltyProgress | null) =>
+    setOrderSuccess({ orderId, loyalty });
 
   const dismissOrderSuccess = () => setOrderSuccess(null);
 
   const itemsCount = useMemo(() => items.reduce((acc, i) => acc + i.qty, 0), [items]);
   
-  const itemsTotal = useMemo(() => items.reduce((acc, i) => {
-    const price = (i.promoPrice && i.promoPrice > 0) ? i.promoPrice : i.price;
-    return acc + (price * i.qty);
-  }, 0), [items]);
+  const itemsTotal = useMemo(
+    () => items.reduce((acc, i) => acc + currentPrice(i) * i.qty, 0),
+    [items],
+  );
 
   const shippingFee = getShippingFee(itemsTotal);
   const grandTotal = itemsTotal + shippingFee;

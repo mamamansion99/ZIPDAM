@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Product } from '../types';
 import { formatTHB, TH } from '../lib/i18n';
@@ -6,6 +6,8 @@ import { tapScale } from '../lib/motion';
 import { useCart } from './CartContext';
 import { cn } from '../lib/tokens';
 import { useFavorites } from './FavoritesContext';
+import { ProductImage } from './ProductImage';
+import { currentPrice as priceOf, packLabel, sizeLabel } from '../lib/product';
 
 interface ProductDetailModalProps {
   product: Product;
@@ -16,12 +18,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
   const { addToCart } = useCart();
   const { isFavorite, toggleFavorite } = useFavorites();
   const favoriteActive = isFavorite(product);
-  const isPromo = product.promoPrice && product.promoPrice > 0;
-  const currentPrice = isPromo ? product.promoPrice! : product.price;
-  const cleanKey = useMemo(() => (product.imageKey || '').trim(), [product.imageKey]);
-  const fallback = `https://picsum.photos/seed/${product.imageKey || 'zipdam'}/600/600`;
-  const initialSrc = cleanKey.startsWith('http') ? cleanKey : (cleanKey ? fallback : `https://picsum.photos/seed/zipdam/600/600`);
-  const [imgSrc, setImgSrc] = useState(initialSrc);
+  const currentPrice = priceOf(product);
+  const isPromo = currentPrice < product.price;
+  const size = sizeLabel(product);
+  const pack = packLabel(product);
 
   return (
     <div
@@ -44,7 +44,7 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
       {/* Card */}
       <motion.div
-        className="relative w-full max-w-md bg-zipdam-surface rounded-3xl overflow-hidden shadow-2xl border border-zipdam-border"
+        className="relative w-full max-w-md max-h-[90dvh] overflow-y-auto bg-zipdam-surface rounded-3xl shadow-2xl border border-zipdam-border"
         initial={{ opacity: 0, y: 30, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         exit={{ opacity: 0, y: 30, scale: 0.98 }}
@@ -123,18 +123,23 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
         {/* Image */}
         <div className="bg-gray-50 border-b border-zipdam-border p-4">
-          <div className="relative rounded-2xl overflow-hidden border border-gray-100">
-            <img
-              src={imgSrc}
-              alt={product.name}
-              onError={() => {
-                if (imgSrc !== fallback) setImgSrc(fallback);
-              }}
-              className="w-full h-full object-cover"
+          <div className="relative">
+            <ProductImage
+              product={product}
+              className="aspect-square max-h-[40vh] rounded-2xl bg-white"
             />
-            {isPromo && (
-              <div className="absolute top-3 left-3 bg-zipdam-danger text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
-                {TH.promo}
+            {(isPromo || product.bestSellerRank) && (
+              <div className="absolute top-3 left-3 flex flex-col items-start gap-1">
+                {isPromo && (
+                  <span className="bg-zipdam-danger text-white text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
+                    {TH.promoSave} {formatTHB(product.price - currentPrice)}
+                  </span>
+                )}
+                {product.bestSellerRank && (
+                  <span className="bg-white text-zipdam-gold border border-zipdam-gold/60 text-[11px] font-bold px-2.5 py-1 rounded-full shadow-sm">
+                    {TH.bestSeller}
+                  </span>
+                )}
               </div>
             )}
           </div>
@@ -144,7 +149,9 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
         <div className="p-5 space-y-3">
           <div className="flex items-center gap-2 text-xs text-zipdam-muted font-semibold uppercase tracking-wide">
             <span className="px-2 py-1 rounded-full bg-zipdam-surface2 border border-zipdam-border">{product.brand}</span>
-            <span className="px-2 py-1 rounded-full bg-zipdam-surface2 border border-zipdam-border">{product.size}</span>
+            {size && (
+              <span className="px-2 py-1 rounded-full bg-zipdam-surface2 border border-zipdam-border">{size}</span>
+            )}
           </div>
 
           <div>
@@ -169,8 +176,8 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
 
           <div className="bg-zipdam-surface2 border border-zipdam-border rounded-2xl p-3 text-sm text-zipdam-text">
             <div className="flex justify-between">
-              <span className="text-zipdam-muted">บรรจุ</span>
-              <span className="font-semibold">{product.packSize} ชิ้น</span>
+              <span className="text-zipdam-muted">{product.type === 'Gel' ? 'ปริมาณ' : 'บรรจุ'}</span>
+              <span className="font-semibold">{pack}</span>
             </div>
           </div>
 

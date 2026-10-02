@@ -62,6 +62,26 @@ export const TH = {
   filterGel: "เจล",
   filterSize: "ขนาด",
   filterSizeAll: "ทุกขนาด",
+  // Reorder, social proof and progress cues
+  guestName: "ลูกค้า ZIPDAM",
+  sectionFrequent: "ซื้อบ่อย",
+  lastOrderTitle: "สั่งเหมือนครั้งก่อน",
+  lastOrderAddAll: "ใส่ตะกร้าทั้งหมด",
+  lastOrderInCart: "อยู่ในตะกร้าแล้ว · ดูตะกร้า",
+  lastOrderDate: "ออเดอร์วันที่",
+  pieces: "ชิ้น",
+  bestSeller: "ขายดี",
+  promoSave: "ประหยัด",
+  viewCart: "ดูตะกร้า",
+  shippingRemaining: "อีก",
+  shippingDropsTo: "ค่าส่งลดเหลือ",
+  deliverTo: "ส่งที่",
+  deliverToCustomer: "ส่งให้",
+  contactMissing: "กรอกชื่อร้าน / ซอย / เบอร์โทร",
+  editShort: "แก้",
+  loyaltyAfterOrder: "ยอดสะสมหลังออเดอร์นี้",
+  loyaltyNow: "ยอดสะสมตอนนี้",
+  loyaltyReached: "ครบแล้ว",
 };
 
 export const formatTHB = (amount: number) => {

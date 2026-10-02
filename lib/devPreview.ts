@@ -1,0 +1,114 @@
+/**
+ * Local preview without LINE: run `npm run dev`, then open
+ * http://localhost:3000/?preview (a phone or iPad on the same Wi-Fi can use
+ * the computer's IP address instead of localhost).
+ *
+ * LINE Login cannot finish on localhost, so this signs in a sample customer
+ * and answers the customer APIs with sample data. The real catalog still
+ * loads. Orders never leave the browser. index.tsx only imports this behind
+ * `import.meta.env.DEV`, so production builds do not contain it.
+ */
+import { setLiffAuth } from './liffAuth';
+
+const TARGET = 10000;
+let cycleSpend = 7450;
+let orderNo = 0;
+const prices = new Map<string, number>();
+
+const SAMPLE_BEST_SELLERS = ['ONE-0029', 'ONE-0032', 'ONE-0044', 'DUR-0058', 'ONE-0028'];
+
+const SAMPLE_ITEMS = [
+  { SKU: 'ONE-0029', Brand: 'Onetouch', Size: 'Big', Name: 'Onetouch แฮปปี้', qty: 5 },
+  { SKU: 'DUR-0058', Brand: 'Durex', Size: 'Small', Name: 'ดูเร็กซ์ แอรี่ (กล่องเล็ก)', qty: 4 },
+  { SKU: 'ONE-0037', Brand: 'Onetouch', Size: 'Gel', Name: 'Onetouch เจลหล่อลื่น กลิ่นธรรมชาติ', qty: 2 },
+  { SKU: 'ONE-0044', Brand: 'Onetouch', Size: 'Small', Name: 'Onetouch วันเดอร์ (กล่องเล็ก)', qty: 2 },
+];
+
+const loyalty = (extra: Record<string, unknown> = {}) => ({
+  eligible: true,
+  rewardValue: 'ของแถม 1 รายการ',
+  targetSpend: TARGET,
+  cycleSpend,
+  remainingSpend: TARGET - cycleSpend,
+  progressPercent: Math.round((cycleSpend / TARGET) * 100),
+  ...extra,
+});
+
+function answer(path: string, body: any): unknown {
+  switch (path) {
+    case '/api/frequent':
+      return {
+        ok: true,
+        frequent: SAMPLE_ITEMS.map(({ qty, ...item }) => ({ ...item, count: qty * 3 })),
+        lastOrder: { orderId: 'PREVIEW-LAST', createdAt: '2026-09-28T03:00:00.000Z', items: SAMPLE_ITEMS },
+      };
+    case '/api/customer-profile':
+      if (body.action === 'customer_summary') {
+        return { ok: true, summary: { orderCount: 9, productTotal: 17450, shippingTotal: 180, loyalty: loyalty() } };
+      }
+      if (body.action === 'customer_profile_set') return { ok: true, profile: body };
+      return {
+        ok: true,
+        profile: { store: 'ร้านตัวอย่าง', area: 'ซ.ตัวอย่าง 12', phone: '0812345678', defaultAddress: '' },
+      };
+    case '/api/favorites':
+      return { ok: true, favorites: [] };
+    case '/api/admin':
+      return { ok: true, isAdmin: false };
+    case '/api/order': {
+      const itemsTotal = (body.cart || []).reduce(
+        (sum: number, item: any) => sum + (prices.get(item.SKU) || 0) * Number(item.qty || 0),
+        0,
+      );
+      const reached = cycleSpend + itemsTotal >= TARGET;
+      cycleSpend = (cycleSpend + itemsTotal) % TARGET;
+      orderNo += 1;
+      return {
+        ok: true,
+        orderId: `PREVIEW-${orderNo}`,
+        itemsTotal,
+        loyalty: reached
+          ? loyalty({ cycleSpend: TARGET, remainingSpend: 0, rewardEarned: true })
+          : loyalty(),
+      };
+    }
+    default:
+      return null;
+  }
+}
+
+export function startDevPreview() {
+  (window as any).__zipdamDevPreview = true;
+  setLiffAuth({
+    idToken: 'dev-preview',
+    lineUserId: `U${'0'.repeat(32)}`,
+    displayName: 'ร้านตัวอย่าง (preview)',
+  });
+
+  const realFetch = window.fetch.bind(window);
+  window.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+    const path = new URL(url, window.location.origin).pathname;
+
+    if (path === '/api/catalog') {
+      const response = await realFetch(input, init);
+      const data = await response.json().catch(() => null);
+      if (!data?.products) return new Response(JSON.stringify(data), { status: response.status });
+      data.products.forEach((p: any) => {
+        prices.set(p.id, p.promoPrice > 0 ? p.promoPrice : p.price);
+        // Until the backend that returns bestSellers is deployed, badge the
+        // top sellers from 2 Oct 2026 so the badge can still be checked.
+        const rank = SAMPLE_BEST_SELLERS.indexOf(p.id);
+        if (p.bestSellerRank === undefined && rank >= 0) p.bestSellerRank = rank + 1;
+      });
+      return new Response(JSON.stringify(data), { status: response.status, headers: { 'content-type': 'application/json' } });
+    }
+
+    let body: any = {};
+    try { body = JSON.parse(String(init?.body || '{}')); } catch (_) { /* not JSON */ }
+    const reply = answer(path, body);
+    if (reply === null) return realFetch(input, init);
+    await new Promise(resolve => setTimeout(resolve, 300));
+    return new Response(JSON.stringify(reply), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+}

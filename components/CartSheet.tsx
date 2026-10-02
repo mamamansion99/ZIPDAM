@@ -4,7 +4,6 @@ import { useCart } from "./CartContext";
 import {
   getShippingFee,
   SHIPPING_FEE,
-  LOW_ORDER_SHIPPING_FEE,
   SHIPPING_THRESHOLD,
 } from "../lib/tokens";
 import { slideUpSheet, tapScale } from "../lib/motion";
@@ -17,6 +16,10 @@ import {
   restartLiffAuth,
 } from "../lib/liffAuth";
 import { AdminCustomer, NewAdminCustomer } from "../types";
+import { forgetLoyalty, useLoyalty } from "../lib/loyalty";
+import { currentPrice, packLabel, sizeLabel } from "../lib/product";
+import { LoyaltyBar } from "./LoyaltyBar";
+import { ProductImage } from "./ProductImage";
 
 type ContactInfo = {
   store: string;
@@ -58,8 +61,6 @@ export const CartSheet = () => {
     useState<ContactInfo>(EMPTY_CONTACT);
   const [showContactModal, setShowContactModal] = useState(false);
   const [showCustomerModal, setShowCustomerModal] = useState(false);
-  const [showLowOrderShippingModal, setShowLowOrderShippingModal] =
-    useState(false);
   const [contactLoading, setContactLoading] = useState(false);
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [adminChecked, setAdminChecked] = useState(false);
@@ -77,10 +78,8 @@ export const CartSheet = () => {
   const [customerCreating, setCustomerCreating] = useState(false);
   const [customerCreateError, setCustomerCreateError] = useState("");
   const shippingFee = getShippingFee(itemsTotal);
-  const isLowOrderShipping =
-    itemsTotal > 0 &&
-    itemsTotal < SHIPPING_THRESHOLD &&
-    shippingFee === LOW_ORDER_SHIPPING_FEE;
+  const shippingGap = SHIPPING_THRESHOLD - itemsTotal;
+  const loyalty = useLoyalty(isCartOpen);
 
   // load cached + server profile
   useEffect(() => {
@@ -165,12 +164,6 @@ export const CartSheet = () => {
       cancelled = true;
     };
   }, [isCartOpen, adminChecked]);
-
-  useEffect(() => {
-    if (!isLowOrderShipping) {
-      setShowLowOrderShippingModal(false);
-    }
-  }, [isLowOrderShipping]);
 
   const persistContact = (info: ContactInfo) => {
     if (typeof window === "undefined") return;
@@ -357,7 +350,7 @@ export const CartSheet = () => {
     setContactInfo(selfContactInfo);
   };
 
-  const performCheckout = async (skipLowShippingConfirm = false) => {
+  const performCheckout = async () => {
     if (!items.length || isSubmitting) return;
     if (orderMode === "ADMIN" && !selectedCustomer) {
       openCustomerSelection();
@@ -367,11 +360,6 @@ export const CartSheet = () => {
       setShowContactModal(true);
       return;
     }
-    if (isLowOrderShipping && !skipLowShippingConfirm) {
-      setShowLowOrderShippingModal(true);
-      return;
-    }
-    setShowLowOrderShippingModal(false);
     setIsSubmitting(true);
     try {
       const { idToken, lineUserId, displayName } = await requireLiffAuth();
@@ -415,7 +403,11 @@ export const CartSheet = () => {
 
       clearCart();
       setCartOpen(false);
-      triggerOrderSuccess(data.orderId);
+      forgetLoyalty();
+      triggerOrderSuccess(
+        data.orderId,
+        orderMode === "SELF" ? data.loyalty : null,
+      );
       if (orderMode === "SELF") persistContact(contactInfo);
       if (orderMode === "ADMIN") switchToSelfOrder();
     } catch (e) {
@@ -430,7 +422,7 @@ export const CartSheet = () => {
   if (!isCartOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center pointer-events-none">
+    <div className="fixed inset-0 z-50 flex items-end md:items-center md:p-6 justify-center pointer-events-none">
       {/* Backdrop */}
       <motion.div
         initial={{ opacity: 0 }}
@@ -447,11 +439,11 @@ export const CartSheet = () => {
         animate="show"
         exit="exit"
         style={{ maxHeight: "85dvh" }}
-        className="bg-zipdam-surface w-full max-w-md rounded-t-[32px] overflow-hidden pointer-events-auto shadow-2xl relative max-h-[85vh] flex flex-col border-t border-zipdam-border"
+        className="bg-zipdam-surface w-full max-w-md md:max-w-lg rounded-t-[32px] md:rounded-[32px] overflow-hidden pointer-events-auto shadow-2xl relative max-h-[85vh] flex flex-col border-t md:border border-zipdam-border"
       >
         {/* Handle */}
         <div
-          className="w-full flex justify-center pt-3 pb-1 shrink-0"
+          className="w-full flex justify-center pt-3 pb-1 shrink-0 md:hidden"
           onClick={() => setCartOpen(false)}
         >
           <div className="w-12 h-1.5 bg-gray-300 rounded-full"></div>
@@ -548,47 +540,36 @@ export const CartSheet = () => {
           </div>
         )}
 
-        {/* Contact summary */}
+        {/* Delivery details on one line; the edit dialog holds the rest */}
         <div className="px-6 pt-4">
-          <div className="bg-white border border-zipdam-border rounded-2xl p-4 shadow-sm">
-            <div className="flex justify-between items-start">
-              <div>
-                <div className="text-xs uppercase tracking-wide text-zipdam-muted font-semibold">
-                  {orderMode === "ADMIN"
-                    ? `ข้อมูลจัดส่งของ ${selectedCustomer?.displayName || "ลูกค้า"}`
-                    : "ข้อมูลจัดส่ง"}
-                </div>
-                {!missingContact() ? (
-                  <div className="mt-2 space-y-1 text-sm text-zipdam-text">
-                    <div className="font-semibold">
-                      {contactInfo.store || "-"}
-                    </div>
-                    <div className="text-zipdam-muted">
-                      {contactInfo.area || "-"}
-                    </div>
-                    <div className="text-zipdam-muted">
-                      {contactInfo.address || "ไม่มีที่อยู่เพิ่มเติม"}
-                    </div>
-                    <div className="text-zipdam-text font-medium">
-                      {contactInfo.phone || "-"}
-                    </div>
-                  </div>
-                ) : (
-                  <div className="mt-2 text-sm text-zipdam-muted">
-                    {contactLoading
-                      ? "กำลังดึงข้อมูล..."
-                      : "กรุณากรอกข้อมูลร้าน / ซอย / เบอร์โทร"}
-                  </div>
-                )}
-              </div>
-              <button
-                onClick={() => setShowContactModal(true)}
-                className="text-zipdam-gold text-sm font-semibold hover:underline"
-              >
-                แก้ไข
-              </button>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowContactModal(true)}
+            className={`w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm ${
+              missingContact()
+                ? "border border-dashed border-zipdam-gold bg-zipdam-gold/5"
+                : "bg-zipdam-surface2"
+            }`}
+          >
+            <svg className="w-4 h-4 shrink-0 text-zipdam-muted" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 21s-7-6.2-7-11.5a7 7 0 0114 0C19 14.8 12 21 12 21z" />
+              <circle cx="12" cy="9.5" r="2.5" strokeWidth={2} />
+            </svg>
+            <span className="flex-1 min-w-0 truncate text-zipdam-text">
+              {missingContact()
+                ? contactLoading
+                  ? "กำลังดึงข้อมูล..."
+                  : TH.contactMissing
+                : `${
+                    orderMode === "ADMIN"
+                      ? `${TH.deliverToCustomer} ${selectedCustomer?.displayName || "ลูกค้า"}`
+                      : TH.deliverTo
+                  } ${[contactInfo.store, contactInfo.area].filter(Boolean).join(" · ")}`}
+            </span>
+            <span className="shrink-0 text-sm font-semibold text-zipdam-gold">
+              {TH.editShort}
+            </span>
+          </button>
         </div>
 
         {/* Items Scroll */}
@@ -600,27 +581,10 @@ export const CartSheet = () => {
           ) : (
             items.map((item) => (
               <div key={item.id} className="flex gap-4">
-                <div className="w-20 h-20 rounded-xl bg-white border border-gray-100 p-1 flex-shrink-0">
-                  {(() => {
-                    const cleanKey = (item.imageKey || "").trim();
-                    const fallback = `https://picsum.photos/seed/${cleanKey || "zipdam"}/150/150`;
-                    const imgSrc = cleanKey.startsWith("http")
-                      ? cleanKey
-                      : fallback;
-                    return (
-                      <img
-                        src={imgSrc}
-                        className="w-full h-full object-cover rounded-lg mix-blend-multiply"
-                        onError={(e) => {
-                          if (e.currentTarget.src !== fallback) {
-                            e.currentTarget.src = fallback;
-                            e.currentTarget.onerror = null;
-                          }
-                        }}
-                      />
-                    );
-                  })()}
-                </div>
+                <ProductImage
+                  product={item}
+                  className="w-16 h-16 rounded-xl bg-white p-1 shrink-0"
+                />
                 <div className="flex-1 flex flex-col justify-between">
                   <div>
                     <div className="flex justify-between items-start">
@@ -628,11 +592,11 @@ export const CartSheet = () => {
                         {item.name}
                       </h3>
                       <span className="font-bold text-sm text-zipdam-gold">
-                        {formatTHB((item.promoPrice || item.price) * item.qty)}
+                        {formatTHB(currentPrice(item) * item.qty)}
                       </span>
                     </div>
                     <p className="text-xs text-zipdam-muted">
-                      {item.brand} • {item.size}
+                      {item.brand} • {sizeLabel(item) || packLabel(item)}
                     </p>
                   </div>
 
@@ -640,7 +604,8 @@ export const CartSheet = () => {
                     <div className="flex items-center bg-white rounded-lg border border-zipdam-border shadow-sm">
                       <button
                         onClick={() => updateQty(item.id, -1)}
-                        className="w-8 h-8 flex items-center justify-center text-zipdam-muted hover:text-zipdam-text"
+                        aria-label={`ลด ${item.name}`}
+                        className="w-9 h-9 flex items-center justify-center text-zipdam-muted hover:text-zipdam-text"
                       >
                         -
                       </button>
@@ -649,7 +614,8 @@ export const CartSheet = () => {
                       </span>
                       <button
                         onClick={() => updateQty(item.id, 1)}
-                        className="w-8 h-8 flex items-center justify-center text-zipdam-muted hover:text-zipdam-text"
+                        aria-label={`เพิ่ม ${item.name}`}
+                        className="w-9 h-9 flex items-center justify-center text-zipdam-muted hover:text-zipdam-text"
                       >
                         +
                       </button>
@@ -669,7 +635,16 @@ export const CartSheet = () => {
         </div>
 
         {/* Footer Totals */}
-        <div className="shrink-0 p-6 bg-zipdam-surface border-t border-zipdam-border pb-[max(2.5rem,env(safe-area-inset-bottom))]">
+        <div className="shrink-0 p-6 bg-zipdam-surface border-t border-zipdam-border pb-[max(2.5rem,env(safe-area-inset-bottom))] md:pb-6">
+          {orderMode === "SELF" && loyalty && itemsTotal > 0 && (
+            <div className="mb-3">
+              <LoyaltyBar
+                loyalty={loyalty}
+                title={TH.loyaltyAfterOrder}
+                addAmount={itemsTotal}
+              />
+            </div>
+          )}
           <div className="space-y-2 mb-4 text-sm">
             <div className="flex justify-between text-zipdam-muted">
               <span>{TH.subtotal}</span>
@@ -679,6 +654,12 @@ export const CartSheet = () => {
               <span>{TH.shipping}</span>
               <span>{formatTHB(shippingFee)}</span>
             </div>
+            {itemsTotal > 0 && shippingGap > 0 && (
+              <p className="-mt-1 text-right text-xs text-zipdam-gold">
+                {TH.shippingRemaining} {formatTHB(shippingGap)} {TH.shippingDropsTo}{" "}
+                {formatTHB(SHIPPING_FEE)}
+              </p>
+            )}
             <div className="flex justify-between font-bold text-lg text-zipdam-text pt-2 border-t border-zipdam-border">
               <span>{TH.total}</span>
               <span className="text-transparent bg-clip-text bg-zipdam-gradient">
@@ -691,7 +672,7 @@ export const CartSheet = () => {
             whileTap={tapScale}
             className="w-full bg-zipdam-gradient text-white h-14 rounded-xl font-bold text-lg shadow-lg shadow-zipdam-gold/20 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-xl transition-shadow"
             disabled={items.length === 0 || isSubmitting}
-            onClick={performCheckout}
+            onClick={() => performCheckout()}
           >
             {isSubmitting ? (
               <span className="flex items-center justify-center gap-2">
@@ -1074,53 +1055,6 @@ export const CartSheet = () => {
                     : orderMode === "ADMIN"
                       ? "ใช้ข้อมูลนี้"
                       : "บันทึก"}
-                </button>
-              </div>
-            </div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Low-order shipping notice modal */}
-      <AnimatePresence>
-        {showLowOrderShippingModal && (
-          <motion.div
-            className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 px-4 pointer-events-auto"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            onClick={() => setShowLowOrderShippingModal(false)}
-          >
-            <div
-              className="bg-white w-full max-w-md rounded-2xl shadow-2xl p-6 space-y-4"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-lg font-bold text-gray-900">
-                แจ้งค่าส่ง {formatTHB(LOW_ORDER_SHIPPING_FEE)}
-              </h3>
-              <p className="text-sm text-gray-600 leading-relaxed">
-                ยอดสั่งซื้อสินค้าต่ำกว่า {formatTHB(SHIPPING_THRESHOLD)} ระบบจะคิดค่าส่ง{" "}
-                {formatTHB(LOW_ORDER_SHIPPING_FEE)} สำหรับออเดอร์นี้
-              </p>
-              <p className="text-sm text-zipdam-gold font-semibold">
-                เพิ่มสินค้าให้ครบ {formatTHB(SHIPPING_THRESHOLD)} เพื่อค่าส่ง{" "}
-                {formatTHB(SHIPPING_FEE)}
-              </p>
-
-              <div className="flex gap-3 pt-1">
-                <button
-                  className="flex-1 h-12 rounded-xl border border-gray-200 text-gray-700 font-semibold"
-                  onClick={() => setShowLowOrderShippingModal(false)}
-                  disabled={isSubmitting}
-                >
-                  กลับไปแก้ไข
-                </button>
-                <button
-                  className="flex-1 h-12 rounded-xl bg-zipdam-gradient text-white font-bold shadow-md disabled:opacity-60 disabled:cursor-not-allowed"
-                  onClick={() => performCheckout(true)}
-                  disabled={isSubmitting}
-                >
-                  ยืนยันสั่งซื้อ
                 </button>
               </div>
             </div>

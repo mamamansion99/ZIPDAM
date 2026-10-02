@@ -9,6 +9,7 @@ export interface Product {
   imageKey: string;
   type: 'Condom' | 'Gel';
   features: readonly string[]; // e.g. ["Thin", "Strawberry"]
+  bestSellerRank?: number; // 1 = most units sold over the last 30 days
 }
 
 export interface CartItem extends Product {

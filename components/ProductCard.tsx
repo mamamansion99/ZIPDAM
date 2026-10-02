@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React from 'react';
 import { motion } from 'framer-motion';
 import { Product } from '../types';
 import { cn } from '../lib/tokens';
@@ -6,6 +6,8 @@ import { itemFadeUp, tapScale } from '../lib/motion';
 import { useCart } from './CartContext';
 import { TH, formatTHB } from '../lib/i18n';
 import { useFavorites } from './FavoritesContext';
+import { ProductImage } from './ProductImage';
+import { currentPrice as priceOf, packLabel, sizeLabel } from '../lib/product';
 
 interface ProductCardProps {
   product: Product;
@@ -17,24 +19,30 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
   const inCartQty = items.find(i => i.id === product.id)?.qty || 0;
   const { isFavorite, toggleFavorite } = useFavorites();
   const favoriteActive = isFavorite(product);
-  
-  const currentPrice = product.promoPrice && product.promoPrice > 0 ? product.promoPrice : product.price;
-  const isPromo = product.promoPrice && product.promoPrice > 0;
-  const cleanKey = useMemo(() => (product.imageKey || '').trim(), [product.imageKey]);
-  const hasSize = Boolean((product.size || '').trim());
-  const fallback = `https://picsum.photos/seed/${product.imageKey || 'zipdam'}/300/300`;
-  const initialSrc = cleanKey.startsWith('http') ? cleanKey : (cleanKey ? fallback : `https://picsum.photos/seed/zipdam/300/300`);
-  const [imgSrc, setImgSrc] = useState(initialSrc);
+
+  const currentPrice = priceOf(product);
+  const isPromo = currentPrice < product.price;
+  const size = sizeLabel(product);
+  const pack = packLabel(product);
 
   return (
-    <motion.div 
+    <motion.div
       variants={itemFadeUp}
       onClick={() => onSelect?.(product)}
       className="bg-white rounded-2xl p-3 shadow-sm border border-zipdam-border hover:border-zipdam-gold/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-zipdam-gold/10 transition-all duration-300 flex flex-col h-full relative overflow-hidden group cursor-pointer"
     >
-      {isPromo && (
-        <div className="absolute top-3 left-3 z-10 bg-zipdam-danger text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider shadow-sm">
-          {TH.promo}
+      {(isPromo || product.bestSellerRank) && (
+        <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1">
+          {isPromo && (
+            <span className="bg-zipdam-danger text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+              {TH.promoSave} {formatTHB(product.price - currentPrice)}
+            </span>
+          )}
+          {product.bestSellerRank && (
+            <span className="bg-white text-zipdam-gold border border-zipdam-gold/60 text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
+              {TH.bestSeller}
+            </span>
+          )}
         </div>
       )}
       {/* Favorite toggle */}
@@ -93,20 +101,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
         )}
       </motion.button>
       
-      {/* Image Area - Gray Well for White Theme */}
-      <div className="aspect-square w-full rounded-xl bg-gray-50 p-2 mb-3 relative overflow-hidden border border-gray-100">
-        <motion.img 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            transition={{ duration: 0.5 }}
-            src={imgSrc} 
-            alt={product.name}
-            onError={() => {
-              if (imgSrc !== fallback) setImgSrc(fallback);
-            }}
-            className="w-full h-full object-cover object-center mix-blend-multiply"
-        />
-      </div>
+      <ProductImage product={product} className="aspect-square w-full rounded-xl p-2 mb-3" />
 
       {/* Content */}
       <div className="flex-1 flex flex-col">
@@ -114,26 +109,20 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
           {product.name}
         </h3>
 
-        {(hasSize || product.packSize > 0) && (
-          <div className="flex flex-wrap gap-1 mb-2">
-            {hasSize && (
+        {(size || pack) && (
+          <div className="flex flex-wrap gap-1 mb-3">
+            {size && (
               <span className="text-[10px] text-zipdam-muted bg-zipdam-surface2 px-1.5 rounded border border-zipdam-border">
-                {product.size}
+                {size}
               </span>
             )}
-            {product.packSize > 0 && (
+            {pack && (
               <span className="text-[10px] font-medium text-zipdam-muted bg-zipdam-surface2 px-1.5 rounded border border-zipdam-border">
-                {product.packSize} ชิ้น
+                {pack}
               </span>
             )}
           </div>
         )}
-        
-        <div className="flex flex-wrap gap-1 mb-3">
-            {product.features.slice(0, 2).map(f => (
-                <span key={f} className="text-[10px] text-zipdam-muted border border-zipdam-border px-1 rounded-sm bg-zipdam-surface2">{f}</span>
-            ))}
-        </div>
 
         <div className="mt-auto flex items-end justify-between">
           <div className="flex flex-col">
@@ -151,8 +140,9 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
               e.stopPropagation();
               addToCart(product);
             }}
+            aria-label={`${TH.add} ${product.name}`}
             className={cn(
-              "h-9 w-9 rounded-full flex items-center justify-center transition-all border shadow-sm",
+              "h-10 w-10 shrink-0 rounded-full flex items-center justify-center transition-all border shadow-sm",
               inCartQty > 0 
                 ? "bg-zipdam-gradient text-white border-transparent" 
                 : "bg-white text-zipdam-text border-zipdam-border hover:border-zipdam-gold"
