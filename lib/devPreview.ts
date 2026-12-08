@@ -61,17 +61,31 @@ function answer(path: string, body: any): unknown {
           ok: true,
           stores: [
             { storeId: 'S1', name: 'ร้านตัวอย่าง A', zone: 'Soi 24' },
-            { storeId: 'S2', name: 'ร้านตัวอย่าง B', zone: 'Soi 24' },
-            { storeId: 'S3', name: 'ร้านตัวอย่าง C', zone: 'Soi 33' },
-            { storeId: 'S4', name: 'ร้านตัวอย่าง D', zone: 'Soi 22' },
+            { storeId: 'S2', name: 'ร้านตัวอย่าง B', zone: 'Soi 24/1' },
+            { storeId: 'S3', name: 'ร้านตัวอย่าง C', zone: 'Soi 33 (ประภัยภัก)' },
+            { storeId: 'S4', name: 'ร้านตัวอย่าง D', zone: 'Soi 33' },
+            { storeId: 'S6', name: 'ร้านตัวอย่าง E', zone: 'Soi 18' },
+            { storeId: 'S7', name: 'ร้านตัวอย่าง F', zone: 'Soi 34' },
+            { storeId: 'S8', name: 'ร้านตัวอย่าง G', zone: 'Soi 37' },
+            { storeId: 'S5', name: 'ร้านซ่อน (ค้นหาได้)', zone: 'Soi 37', hidden: true },
+            { storeId: 'S9', name: 'DD Pharmacy', zone: 'Thaniya', type: 'Drug Store' },
+            { storeId: 'S10', name: 'Purple Drug', zone: 'Thaniya', type: 'Drug Store' },
+            { storeId: 'S11', name: 'Nishitetsu Hotel Croom', zone: '', type: 'Hotel' },
           ],
           customers: [
             { lineUserId: '', customerId: 'MANUAL-0001', displayName: 'คนที่ 1', store: 'ร้านตัวอย่าง A', storeId: 'S1', area: '', phone: '0800000001', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
             { lineUserId: '', customerId: 'MANUAL-0002', displayName: 'คนที่ 2', store: 'ร้านตัวอย่าง A', storeId: 'S1', area: 'สุขุมวิท 24', phone: '0800000002', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
             { lineUserId: '', customerId: 'MANUAL-0003', displayName: 'คนที่ 3', store: 'ร้านตัวอย่าง C', storeId: 'S3', area: 'สุขุมวิท 33', phone: '0800000003', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
             { lineUserId: '', customerId: 'MANUAL-0004', displayName: 'คนที่ 4', store: 'ไม่รู้ร้าน', storeId: '', area: '', phone: '', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0005', displayName: 'คนร้านซ่อน', store: 'ร้านซ่อน (ค้นหาได้)', storeId: 'S5', area: 'สุขุมวิท 37', phone: '0800000005', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0006', displayName: 'คนที่ 6', store: 'ร้านตัวอย่าง E', storeId: 'S6', area: 'สุขุมวิท 18', phone: '0800000006', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0007', displayName: 'ลูกค้า DD', store: 'DD Pharmacy', storeId: 'S9', area: 'Thaniya', phone: '0800000007', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0008', displayName: 'ลูกค้าโรงแรม', store: 'Nishitetsu Hotel Croom', storeId: 'S11', area: '', phone: '0800000008', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
           ],
         };
+      }
+      if (body.action === 'admin_customer_create') {
+        return { ok: true, customer: { lineUserId: '', customerId: 'MANUAL-NEW', displayName: body.customerDisplayName, store: body.store, storeId: body.storeId || '', area: body.area, phone: body.phone, defaultAddress: body.address || '', type: 'MANUAL', status: 'ACTIVE' } };
       }
       if (body.action === 'admin_order') return { ok: true, orderId: 'PREVIEW-ADMIN' };
       return { ok: true, isAdmin: admin };

@@ -45,6 +45,8 @@ export interface AdminStore {
   storeId: string;
   name: string;
   zone: string;
+  hidden?: boolean;
+  type?: string;
 }
 
 export type SortOption = 'relevance' | 'priceLow' | 'priceHigh';
