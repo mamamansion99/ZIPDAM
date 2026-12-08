@@ -153,7 +153,14 @@ export const CartSheet = () => {
         if (isExpiredLineTokenError(data?.error)) {
           await restartLiffAuth();
         }
-        if (!cancelled) setIsAdmin(Boolean(response.ok && data.isAdmin));
+        const admin = Boolean(response.ok && data.isAdmin);
+        if (!cancelled) setIsAdmin(admin);
+        // แอดมินสั่งให้ลูกค้าเสมอ (ไม่มีโหมดสั่งให้ตัวเองแล้ว) — ล้างที่อยู่ของแอดมินออก ให้เลือกลูกค้าแทน
+        if (!cancelled && admin) {
+          setOrderMode("ADMIN");
+          setSelectedCustomer(null);
+          setContactInfo(EMPTY_CONTACT);
+        }
       } catch (_) {
         if (!cancelled) setIsAdmin(false);
       } finally {
@@ -242,7 +249,7 @@ export const CartSheet = () => {
           lineUserId,
           displayName,
           query,
-          limit: 20,
+          limit: 30,
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -344,12 +351,6 @@ export const CartSheet = () => {
     }
   };
 
-  const switchToSelfOrder = () => {
-    setOrderMode("SELF");
-    setSelectedCustomer(null);
-    setContactInfo(selfContactInfo);
-  };
-
   const performCheckout = async () => {
     if (!items.length || isSubmitting) return;
     if (orderMode === "ADMIN" && !selectedCustomer) {
@@ -409,7 +410,10 @@ export const CartSheet = () => {
         orderMode === "SELF" ? data.loyalty : null,
       );
       if (orderMode === "SELF") persistContact(contactInfo);
-      if (orderMode === "ADMIN") switchToSelfOrder();
+      if (orderMode === "ADMIN") {
+        setSelectedCustomer(null);
+        setContactInfo(EMPTY_CONTACT);
+      }
     } catch (e) {
       if (e instanceof LiffReauthStartedError) return;
       const msg = e instanceof Error ? e.message : String(e);
@@ -480,51 +484,32 @@ export const CartSheet = () => {
             <div className="rounded-2xl border border-zipdam-gold/30 bg-zipdam-gold/5 p-3">
               <div className="mb-2 flex items-center justify-between">
                 <span className="text-xs font-bold uppercase tracking-wide text-zipdam-gold">
-                  Admin order
+                  สั่งให้ลูกค้า
                 </span>
-                {orderMode === "ADMIN" && selectedCustomer && (
-                  <span className="rounded-full bg-zipdam-gold/10 px-2 py-1 text-[10px] font-semibold text-zipdam-gold">
-                    สั่งให้ลูกค้า
-                  </span>
-                )}
               </div>
-              <div className="grid grid-cols-2 gap-2 rounded-xl bg-white p-1 shadow-sm">
-                <button
-                  type="button"
-                  onClick={switchToSelfOrder}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    orderMode === "SELF"
-                      ? "bg-zipdam-gradient text-white"
-                      : "text-zipdam-muted hover:text-zipdam-text"
-                  }`}
-                >
-                  ออเดอร์ของฉัน
-                </button>
+              {!selectedCustomer && (
                 <button
                   type="button"
                   onClick={openCustomerSelection}
-                  className={`rounded-lg px-3 py-2 text-sm font-semibold transition-colors ${
-                    orderMode === "ADMIN"
-                      ? "bg-zipdam-gradient text-white"
-                      : "text-zipdam-muted hover:text-zipdam-text"
-                  }`}
+                  className="w-full rounded-xl border border-dashed border-zipdam-gold bg-white px-3 py-3 text-sm font-bold text-zipdam-gold"
                 >
-                  สั่งให้ลูกค้า
+                  เลือกร้าน / ลูกค้าที่สั่ง
                 </button>
-              </div>
+              )}
               {orderMode === "ADMIN" && selectedCustomer && (
                 <button
                   type="button"
                   onClick={openCustomerSelection}
-                  className="mt-3 w-full rounded-xl border border-zipdam-border bg-white p-3 text-left"
+                  className="w-full rounded-xl border border-zipdam-border bg-white p-3 text-left"
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="font-bold text-zipdam-text">
-                        {selectedCustomer.displayName}
+                        {selectedCustomer.store || "ยังไม่มีชื่อร้าน"}
                       </div>
                       <div className="mt-0.5 text-xs text-zipdam-muted">
-                        {selectedCustomer.store || "ยังไม่มีชื่อร้าน"}
+                        {selectedCustomer.displayName}
+                        {selectedCustomer.area ? ` • ${selectedCustomer.area}` : ""}
                         {selectedCustomer.phone
                           ? ` • ${selectedCustomer.phone}`
                           : ""}
@@ -544,7 +529,11 @@ export const CartSheet = () => {
         <div className="px-6 pt-4">
           <button
             type="button"
-            onClick={() => setShowContactModal(true)}
+            onClick={() =>
+              isAdmin && !selectedCustomer
+                ? openCustomerSelection()
+                : setShowContactModal(true)
+            }
             className={`w-full flex items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm ${
               missingContact()
                 ? "border border-dashed border-zipdam-gold bg-zipdam-gold/5"
