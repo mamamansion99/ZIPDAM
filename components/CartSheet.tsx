@@ -15,7 +15,7 @@ import {
   requireLiffAuth,
   restartLiffAuth,
 } from "../lib/liffAuth";
-import { AdminCustomer, NewAdminCustomer } from "../types";
+import { AdminCustomer, AdminStore, NewAdminCustomer } from "../types";
 import { forgetLoyalty, useLoyalty } from "../lib/loyalty";
 import { currentPrice, packLabel, sizeLabel } from "../lib/product";
 import { LoyaltyBar } from "./LoyaltyBar";
@@ -36,12 +36,24 @@ const EMPTY_CONTACT: ContactInfo = {
 };
 
 const EMPTY_NEW_CUSTOMER: NewAdminCustomer = {
+  storeId: "",
   displayName: "",
   store: "",
   area: "",
   phone: "",
   address: "",
 };
+
+// "Soi 24" → "ซอย 24" สำหรับแสดงผล / "สุขุมวิท 24" เป็นพื้นที่จัดส่งของลูกค้าใหม่
+const zoneLabel = (zone: string) =>
+  zone ? zone.replace(/^soi\s*/i, "ซอย ") : "อื่น ๆ";
+const zoneArea = (zone: string) => {
+  const m = zone.match(/^soi\s*(\d+)/i);
+  return m ? `สุขุมวิท ${m[1]}` : zone;
+};
+const NO_STORE = "__none__";
+
+type Directory = { stores: AdminStore[]; customers: AdminCustomer[] };
 
 export const CartSheet = () => {
   const {
@@ -77,6 +89,11 @@ export const CartSheet = () => {
     useState<NewAdminCustomer>(EMPTY_NEW_CUSTOMER);
   const [customerCreating, setCustomerCreating] = useState(false);
   const [customerCreateError, setCustomerCreateError] = useState("");
+  const [directory, setDirectory] = useState<Directory | null>(null);
+  const [directoryLoading, setDirectoryLoading] = useState(false);
+  const [directoryFailed, setDirectoryFailed] = useState(false);
+  const [pickZone, setPickZone] = useState<string | null>(null);
+  const [pickStore, setPickStore] = useState<string | null>(null);
   const shippingFee = getShippingFee(itemsTotal);
   const shippingGap = SHIPPING_THRESHOLD - itemsTotal;
   const loyalty = useLoyalty(isCartOpen);
@@ -273,15 +290,80 @@ export const CartSheet = () => {
     }
   };
 
+  // รายชื่อร้าน + ลูกค้าทั้งหมด สำหรับเลือก ซอย → ร้าน → คน
+  // ถ้า backend ยังไม่มี action นี้ (ยังไม่ redeploy) จะกลับไปใช้ช่องค้นหาแบบเดิม
+  const loadDirectory = async () => {
+    if (directoryLoading) return;
+    setDirectoryLoading(true);
+    try {
+      const { idToken, lineUserId, displayName } = await requireLiffAuth();
+      const response = await fetch("/api/admin", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({
+          action: "admin_directory",
+          idToken,
+          lineUserId,
+          displayName,
+        }),
+      });
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok || data.ok === false || !Array.isArray(data.stores)) {
+        if (isExpiredLineTokenError(data.error)) await restartLiffAuth();
+        throw new Error(data.error || "โหลดรายชื่อร้านไม่สำเร็จ");
+      }
+      setDirectory({
+        stores: data.stores,
+        customers: Array.isArray(data.customers) ? data.customers : [],
+      });
+      setDirectoryFailed(false);
+    } catch (error) {
+      if (error instanceof LiffReauthStartedError) return;
+      setDirectoryFailed(true);
+      if (!customerResults.length) void searchCustomers("");
+    } finally {
+      setDirectoryLoading(false);
+    }
+  };
+
+  const storeById = new Map<string, AdminStore>(
+    (directory?.stores || []).map((store) => [store.storeId, store] as [string, AdminStore]),
+  );
+  const storeKey = (customer: AdminCustomer) =>
+    customer.storeId && storeById.has(customer.storeId)
+      ? customer.storeId
+      : NO_STORE;
+
   const openCustomerSelection = () => {
     if (orderMode === "SELF") setSelfContactInfo(contactInfo);
     setShowCreateCustomer(false);
     setCustomerCreateError("");
+    setCustomerQuery("");
+    const current = selectedCustomer && storeById.get(selectedCustomer.storeId || "");
+    setPickZone(current ? current.zone : null);
+    setPickStore(current ? current.storeId : null);
     setShowCustomerModal(true);
-    if (!customerResults.length) void searchCustomers("");
+    if (!directory) void loadDirectory();
   };
 
-  const chooseCustomer = (customer: AdminCustomer) => {
+  const startCreateCustomer = (store?: AdminStore) => {
+    setNewCustomer({
+      ...EMPTY_NEW_CUSTOMER,
+      storeId: store?.storeId || "",
+      store: store?.name || "",
+      area: store ? zoneArea(store.zone) : "",
+    });
+    setShowCreateCustomer(true);
+    setCustomerCreateError("");
+  };
+
+  const chooseCustomer = (picked: AdminCustomer) => {
+    const store = storeById.get(picked.storeId || "");
+    const customer = {
+      ...picked,
+      store: picked.store || store?.name || "",
+      area: picked.area || (store ? zoneArea(store.zone) : ""),
+    };
     setSelectedCustomer(customer);
     setOrderMode("ADMIN");
     setContactInfo({
@@ -324,6 +406,7 @@ export const CartSheet = () => {
           area: newCustomer.area,
           phone: newCustomer.phone,
           address: newCustomer.address,
+          storeId: newCustomer.storeId || "",
         }),
       });
       const data = await response.json().catch(() => ({}));
@@ -334,7 +417,15 @@ export const CartSheet = () => {
         throw new Error(data.error || "สร้างลูกค้าไม่สำเร็จ");
       }
 
-      const customer = data.customer as AdminCustomer;
+      const customer = {
+        storeId: newCustomer.storeId || "",
+        ...(data.customer as AdminCustomer),
+      };
+      setDirectory((current) =>
+        current
+          ? { ...current, customers: [...current.customers, customer] }
+          : current,
+      );
       setCustomerResults((current) => [
         customer,
         ...current.filter((item) => item.customerId !== customer.customerId),
@@ -349,6 +440,193 @@ export const CartSheet = () => {
     } finally {
       setCustomerCreating(false);
     }
+  };
+
+  const renderCustomerCard = (customer: AdminCustomer) => (
+                  <button
+                    type="button"
+                    key={customer.customerId}
+                    onClick={() => chooseCustomer(customer)}
+                    className={`w-full rounded-2xl border p-4 text-left transition-colors ${
+                      selectedCustomer?.customerId === customer.customerId
+                        ? "border-zipdam-gold bg-zipdam-gold/5"
+                        : "border-zipdam-border bg-white hover:border-zipdam-gold/50"
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="truncate font-bold text-zipdam-text">
+                          {customer.displayName}
+                        </div>
+                        <div className="mt-1 truncate text-sm text-zipdam-muted">
+                          {customer.store || "ยังไม่มีชื่อร้าน"}
+                        </div>
+                        <div className="mt-1 text-xs text-zipdam-muted">
+                          {[customer.area, customer.phone]
+                            .filter(Boolean)
+                            .join(" • ") || "ยังไม่มีข้อมูลจัดส่ง"}
+                        </div>
+                      </div>
+                      <span className="shrink-0 rounded-full bg-zipdam-surface2 px-2 py-1 text-[10px] font-medium text-zipdam-muted">
+                        {customer.lineUserId
+                          ? `LINE …${customer.lineUserId.slice(-6)}`
+                          : customer.customerId}
+                      </span>
+                    </div>
+                  </button>
+  );
+
+  const q = customerQuery.trim().toLowerCase();
+  const queryMatches =
+    directory && q
+      ? directory.customers
+          .filter((customer) =>
+            [
+              customer.displayName,
+              customer.store,
+              storeById.get(customer.storeId || "")?.name,
+              customer.phone,
+              customer.area,
+            ]
+              .join(" ")
+              .toLowerCase()
+              .includes(q),
+          )
+          .slice(0, 50)
+      : [];
+
+  // ซอย → ร้าน → คน
+  const renderDirectory = () => {
+    if (!directory) return null;
+    const byStore = new Map<string, AdminCustomer[]>();
+    for (const customer of directory.customers) {
+      const key = storeKey(customer);
+      byStore.set(key, [...(byStore.get(key) || []), customer]);
+    }
+    const countOf = (storeId: string) => byStore.get(storeId)?.length || 0;
+    const tile =
+      "w-full rounded-2xl border border-zipdam-border bg-white p-4 text-left hover:border-zipdam-gold/50";
+    const back = (label: string, onClick: () => void) => (
+      <button
+        type="button"
+        onClick={onClick}
+        className="mb-1 text-sm font-semibold text-zipdam-gold"
+      >
+        ← {label}
+      </button>
+    );
+
+    if (pickStore) {
+      const store = storeById.get(pickStore);
+      const people = byStore.get(pickStore) || [];
+      return (
+        <>
+          {back(
+            pickStore === NO_STORE ? "เลือกซอย" : zoneLabel(store?.zone || ""),
+            () => {
+              setPickStore(null);
+              if (pickStore === NO_STORE) setPickZone(null);
+            },
+          )}
+          <div className="px-1 pb-1 text-base font-bold text-zipdam-text">
+            {store?.name || "ยังไม่ระบุร้าน"}
+          </div>
+          {people.length === 0 && (
+            <div className="py-4 text-center text-sm text-zipdam-muted">
+              ยังไม่มีลูกค้าในร้านนี้
+            </div>
+          )}
+          {people.map(renderCustomerCard)}
+          {store && (
+            <button
+              type="button"
+              onClick={() => startCreateCustomer(store)}
+              className="w-full rounded-2xl border border-dashed border-zipdam-gold p-3 text-sm font-bold text-zipdam-gold"
+            >
+              + เพิ่มคนใหม่ในร้าน {store.name}
+            </button>
+          )}
+        </>
+      );
+    }
+
+    if (pickZone !== null) {
+      const stores = directory.stores
+        .filter((store) => store.zone === pickZone)
+        .sort(
+          (a, b) =>
+            countOf(b.storeId) - countOf(a.storeId) ||
+            a.name.localeCompare(b.name),
+        );
+      return (
+        <>
+          {back("เลือกซอย", () => setPickZone(null))}
+          {stores.map((store) => (
+            <button
+              type="button"
+              key={store.storeId}
+              onClick={() => setPickStore(store.storeId)}
+              className={tile}
+            >
+              <div className="flex items-center justify-between gap-3">
+                <span className="truncate font-bold text-zipdam-text">
+                  {store.name}
+                </span>
+                <span className="shrink-0 text-xs text-zipdam-muted">
+                  {countOf(store.storeId)
+                    ? `${countOf(store.storeId)} คน`
+                    : "ยังไม่มีลูกค้า"}
+                </span>
+              </div>
+            </button>
+          ))}
+        </>
+      );
+    }
+
+    const zones = new Map<string, { stores: number; people: number }>();
+    for (const store of directory.stores) {
+      const z = zones.get(store.zone) || { stores: 0, people: 0 };
+      z.stores += 1;
+      z.people += countOf(store.storeId);
+      zones.set(store.zone, z);
+    }
+    const zoneList = [...zones.entries()].sort(
+      (a, b) => b[1].people - a[1].people || a[0].localeCompare(b[0]),
+    );
+    const unassigned = countOf(NO_STORE);
+    return (
+      <div className="grid grid-cols-2 gap-2">
+        {zoneList.map(([zone, info]) => (
+          <button
+            type="button"
+            key={zone || "-"}
+            onClick={() => setPickZone(zone)}
+            className={`${tile} ${info.people ? "" : "opacity-60"}`}
+          >
+            <div className="font-bold text-zipdam-text">{zoneLabel(zone)}</div>
+            <div className="mt-0.5 text-xs text-zipdam-muted">
+              {info.stores} ร้าน · {info.people} คน
+            </div>
+          </button>
+        ))}
+        {unassigned > 0 && (
+          <button
+            type="button"
+            onClick={() => {
+              setPickZone(NO_STORE);
+              setPickStore(NO_STORE);
+            }}
+            className={`${tile} col-span-2`}
+          >
+            <div className="font-bold text-zipdam-text">ยังไม่ระบุร้าน</div>
+            <div className="mt-0.5 text-xs text-zipdam-muted">
+              {unassigned} คน
+            </div>
+          </button>
+        )}
+      </div>
+    );
   };
 
   const performCheckout = async () => {
@@ -497,13 +775,13 @@ export const CartSheet = () => {
                 </button>
               )}
               {orderMode === "ADMIN" && selectedCustomer && (
-                <button
-                  type="button"
-                  onClick={openCustomerSelection}
-                  className="w-full rounded-xl border border-zipdam-border bg-white p-3 text-left"
-                >
+                <div className="w-full rounded-xl border border-zipdam-border bg-white p-3 text-left">
                   <div className="flex items-start justify-between gap-3">
-                    <div>
+                    <button
+                      type="button"
+                      onClick={openCustomerSelection}
+                      className="min-w-0 flex-1 text-left"
+                    >
                       <div className="font-bold text-zipdam-text">
                         {selectedCustomer.store || "ยังไม่มีชื่อร้าน"}
                       </div>
@@ -514,18 +792,38 @@ export const CartSheet = () => {
                           ? ` • ${selectedCustomer.phone}`
                           : ""}
                       </div>
+                      {missingContact() && (
+                        <div className="mt-1 text-xs font-semibold text-red-600">
+                          ข้อมูลจัดส่งยังไม่ครบ — กด "แก้ที่อยู่"
+                        </div>
+                      )}
+                    </button>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      <button
+                        type="button"
+                        onClick={openCustomerSelection}
+                        className="text-xs font-semibold text-zipdam-gold"
+                      >
+                        เปลี่ยน
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowContactModal(true)}
+                        className="text-xs font-semibold text-zipdam-muted underline"
+                      >
+                        แก้ที่อยู่
+                      </button>
                     </div>
-                    <span className="text-xs font-semibold text-zipdam-gold">
-                      เปลี่ยน
-                    </span>
                   </div>
-                </button>
+                </div>
               )}
             </div>
           </div>
         )}
 
-        {/* Delivery details on one line; the edit dialog holds the rest */}
+        {/* Delivery details on one line; the edit dialog holds the rest.
+            Admin sees these inside the customer card above instead. */}
+        {!isAdmin && (
         <div className="px-6 pt-4">
           <button
             type="button"
@@ -560,6 +858,7 @@ export const CartSheet = () => {
             </span>
           </button>
         </div>
+        )}
 
         {/* Items Scroll */}
         <div className="mt-4 p-6 space-y-6 bg-zipdam-bg/50">
@@ -686,7 +985,7 @@ export const CartSheet = () => {
             onClick={() => setShowCustomerModal(false)}
           >
             <div
-              className="flex max-h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
+              className="flex h-[82vh] w-full max-w-md flex-col overflow-hidden rounded-2xl bg-white shadow-2xl"
               onClick={(event) => event.stopPropagation()}
             >
               <div className="border-b border-zipdam-border p-5">
@@ -698,7 +997,9 @@ export const CartSheet = () => {
                     <p className="mt-1 text-sm text-gray-600">
                       {showCreateCustomer
                         ? "ลูกค้าใหม่จะยังไม่เชื่อม LINE และไม่ร่วมสะสมยอด"
-                        : "ค้นหาด้วยชื่อ ร้าน เบอร์โทร หรือรหัสลูกค้า"}
+                        : directory
+                          ? "เลือกซอย → ร้าน → คนที่สั่ง หรือพิมพ์ค้นหา"
+                          : "ค้นหาด้วยชื่อ ร้าน เบอร์โทร หรือรหัสลูกค้า"}
                     </p>
                   </div>
                   <button
@@ -726,7 +1027,7 @@ export const CartSheet = () => {
                       className="mt-4 flex gap-2"
                       onSubmit={(event) => {
                         event.preventDefault();
-                        void searchCustomers();
+                        if (!directory) void searchCustomers();
                       }}
                     >
                       <input
@@ -747,10 +1048,11 @@ export const CartSheet = () => {
                     </form>
                     <button
                       type="button"
-                      onClick={() => {
-                        setShowCreateCustomer(true);
-                        setCustomerCreateError("");
-                      }}
+                      onClick={() =>
+                        startCreateCustomer(
+                          pickStore ? storeById.get(pickStore) : undefined,
+                        )
+                      }
                       className="mt-3 w-full rounded-xl border border-zipdam-gold/40 bg-zipdam-gold/5 px-4 py-2.5 text-sm font-bold text-zipdam-gold"
                     >
                       + สร้างลูกค้าใหม่
@@ -860,51 +1162,40 @@ export const CartSheet = () => {
                 </div>
               ) : (
                 <div className="flex-1 space-y-2 overflow-y-auto p-4">
+                {directory && !customerQuery.trim() ? (
+                  renderDirectory()
+                ) : directory ? (
+                  <>
+                    {queryMatches.length === 0 && (
+                      <div className="py-10 text-center text-sm text-zipdam-muted">
+                        ไม่พบลูกค้า
+                      </div>
+                    )}
+                    {queryMatches.map(renderCustomerCard)}
+                  </>
+                ) : (
+                  <>
+                {directoryLoading && !directoryFailed && (
+                  <div className="py-10 text-center text-sm text-zipdam-muted">
+                    กำลังโหลดรายชื่อร้าน...
+                  </div>
+                )}
                 {customerSearchError && (
                   <div className="rounded-xl border border-red-200 bg-red-50 p-3 text-sm text-red-700">
                     {customerSearchError}
                   </div>
                 )}
-                {!customerSearching &&
+                {directoryFailed &&
+                  !customerSearching &&
                   !customerSearchError &&
                   customerResults.length === 0 && (
                     <div className="py-10 text-center text-sm text-zipdam-muted">
                       ไม่พบลูกค้า
                     </div>
                   )}
-                {customerResults.map((customer) => (
-                  <button
-                    type="button"
-                    key={customer.customerId}
-                    onClick={() => chooseCustomer(customer)}
-                    className={`w-full rounded-2xl border p-4 text-left transition-colors ${
-                      selectedCustomer?.customerId === customer.customerId
-                        ? "border-zipdam-gold bg-zipdam-gold/5"
-                        : "border-zipdam-border bg-white hover:border-zipdam-gold/50"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-zipdam-text">
-                          {customer.displayName}
-                        </div>
-                        <div className="mt-1 truncate text-sm text-zipdam-muted">
-                          {customer.store || "ยังไม่มีชื่อร้าน"}
-                        </div>
-                        <div className="mt-1 text-xs text-zipdam-muted">
-                          {[customer.area, customer.phone]
-                            .filter(Boolean)
-                            .join(" • ") || "ยังไม่มีข้อมูลจัดส่ง"}
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-zipdam-surface2 px-2 py-1 text-[10px] font-medium text-zipdam-muted">
-                        {customer.lineUserId
-                          ? `LINE …${customer.lineUserId.slice(-6)}`
-                          : customer.customerId}
-                      </span>
-                    </div>
-                  </button>
-                ))}
+                {directoryFailed && customerResults.map(renderCustomerCard)}
+                  </>
+                )}
                 </div>
               )}
             </div>

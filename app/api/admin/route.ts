@@ -25,6 +25,7 @@ export async function POST(request: Request) {
       ![
         "admin_status",
         "admin_customers_search",
+        "admin_directory",
         "admin_customer_create",
         "admin_order",
       ].includes(action)
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
         area: body?.area || body?.soi || "",
         phone: body?.phone || "",
         address: body?.address || body?.defaultAddress || "",
+        storeId: body?.storeId || "",
       });
     }
     if (action === "admin_order") {

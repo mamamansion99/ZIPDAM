@@ -53,8 +53,29 @@ function answer(path: string, body: any): unknown {
       };
     case '/api/favorites':
       return { ok: true, favorites: [] };
-    case '/api/admin':
-      return { ok: true, isAdmin: false };
+    case '/api/admin': {
+      // ?preview=admin ดูหน้าตะกร้าแอดมิน (เลือก ซอย → ร้าน → คน) ด้วยข้อมูลตัวอย่าง
+      const admin = new URLSearchParams(window.location.search).get('preview') === 'admin';
+      if (body.action === 'admin_directory') {
+        return {
+          ok: true,
+          stores: [
+            { storeId: 'S1', name: 'ร้านตัวอย่าง A', zone: 'Soi 24' },
+            { storeId: 'S2', name: 'ร้านตัวอย่าง B', zone: 'Soi 24' },
+            { storeId: 'S3', name: 'ร้านตัวอย่าง C', zone: 'Soi 33' },
+            { storeId: 'S4', name: 'ร้านตัวอย่าง D', zone: 'Soi 22' },
+          ],
+          customers: [
+            { lineUserId: '', customerId: 'MANUAL-0001', displayName: 'คนที่ 1', store: 'ร้านตัวอย่าง A', storeId: 'S1', area: '', phone: '0800000001', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0002', displayName: 'คนที่ 2', store: 'ร้านตัวอย่าง A', storeId: 'S1', area: 'สุขุมวิท 24', phone: '0800000002', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0003', displayName: 'คนที่ 3', store: 'ร้านตัวอย่าง C', storeId: 'S3', area: 'สุขุมวิท 33', phone: '0800000003', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+            { lineUserId: '', customerId: 'MANUAL-0004', displayName: 'คนที่ 4', store: 'ไม่รู้ร้าน', storeId: '', area: '', phone: '', defaultAddress: '', type: 'MANUAL', status: 'ACTIVE' },
+          ],
+        };
+      }
+      if (body.action === 'admin_order') return { ok: true, orderId: 'PREVIEW-ADMIN' };
+      return { ok: true, isAdmin: admin };
+    }
     case '/api/order': {
       const itemsTotal = (body.cart || []).reduce(
         (sum: number, item: any) => sum + (prices.get(item.SKU) || 0) * Number(item.qty || 0),

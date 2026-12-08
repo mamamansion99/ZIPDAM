@@ -38,6 +38,13 @@ export interface AdminCustomer {
   defaultAddress: string;
   type: string;
   status: string;
+  storeId?: string;
+}
+
+export interface AdminStore {
+  storeId: string;
+  name: string;
+  zone: string;
 }
 
 export type SortOption = 'relevance' | 'priceLow' | 'priceHigh';
@@ -62,6 +69,7 @@ export interface OrderPayload {
 }
 
 export interface NewAdminCustomer {
+  storeId?: string;
   displayName: string;
   store: string;
   area: string;
