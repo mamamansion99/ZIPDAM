@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useCart } from "./CartContext";
 import {
@@ -111,6 +111,8 @@ export const CartSheet = () => {
   const [pickZone, setPickZone] = useState<string | null>(null);
   const [pickGroup, setPickGroup] = useState<StoreGroup | null>(null);
   const [pickStore, setPickStore] = useState<string | null>(null);
+  const adminCartHistoryEntry = useRef(false);
+  const productListScrollY = useRef(0);
   const shippingFee = getShippingFee(itemsTotal);
   const shippingGap = SHIPPING_THRESHOLD - itemsTotal;
   const loyalty = useLoyalty(isCartOpen);
@@ -206,9 +208,50 @@ export const CartSheet = () => {
     };
   }, [isCartOpen, adminChecked]);
 
+  // The admin checkout is a full-page task. Give LINE/Android back a local history
+  // entry, and preserve the catalogue position behind the page while it is open.
+  useEffect(() => {
+    if (!isCartOpen || !isAdmin || typeof window === "undefined") return;
+    productListScrollY.current = window.scrollY;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const currentState = window.history.state;
+    window.history.pushState(
+      {
+        ...(currentState && typeof currentState === "object" ? currentState : {}),
+        zipdamAdminCart: true,
+      },
+      "",
+      window.location.href,
+    );
+    adminCartHistoryEntry.current = true;
+    const closeFromHistory = () => {
+      adminCartHistoryEntry.current = false;
+      setCartOpen(false);
+    };
+    window.addEventListener("popstate", closeFromHistory);
+    return () => {
+      window.removeEventListener("popstate", closeFromHistory);
+      document.body.style.overflow = previousOverflow;
+      window.scrollTo(0, productListScrollY.current);
+    };
+  }, [isCartOpen, isAdmin, setCartOpen]);
+
   const persistContact = (info: ContactInfo) => {
     if (typeof window === "undefined") return;
     window.localStorage.setItem("zipdam_contact_info", JSON.stringify(info));
+  };
+
+  const dismissCart = () => {
+    if (
+      isAdmin &&
+      adminCartHistoryEntry.current &&
+      typeof window !== "undefined"
+    ) {
+      window.history.back();
+      return;
+    }
+    setCartOpen(false);
   };
 
   const missingContact = () =>
@@ -807,7 +850,7 @@ export const CartSheet = () => {
       }
 
       clearCart();
-      setCartOpen(false);
+      dismissCart();
       forgetLoyalty();
       triggerOrderSuccess(
         data.orderId,
@@ -830,39 +873,70 @@ export const CartSheet = () => {
   if (!isCartOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-end md:items-center md:p-6 justify-center pointer-events-none">
+    <div
+      className={
+        isAdmin
+          ? "fixed inset-0 z-50 bg-zipdam-bg pointer-events-auto"
+          : "fixed inset-0 z-50 flex items-end justify-center pointer-events-none md:items-center md:p-6"
+      }
+    >
       {/* Backdrop */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        exit={{ opacity: 0 }}
-        onClick={() => setCartOpen(false)}
-        className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
-      />
+      {!isAdmin && (
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          onClick={dismissCart}
+          className="absolute inset-0 bg-black/40 backdrop-blur-sm pointer-events-auto"
+        />
+      )}
 
-      {/* Sheet */}
+      {/* Customers keep the compact sheet; admin gets a dedicated full-page checkout. */}
       <motion.div
-        variants={slideUpSheet}
-        initial="hidden"
-        animate="show"
-        exit="exit"
-        style={{ maxHeight: "85dvh" }}
-        className="bg-zipdam-surface w-full max-w-md md:max-w-lg rounded-t-[32px] md:rounded-[32px] overflow-hidden pointer-events-auto shadow-2xl relative max-h-[85vh] flex flex-col border-t md:border border-zipdam-border"
+        variants={isAdmin ? undefined : slideUpSheet}
+        key={isAdmin ? "admin-page" : "customer-sheet"}
+        initial={isAdmin ? { opacity: 0, y: 0 } : "hidden"}
+        animate={isAdmin ? { opacity: 1, y: 0 } : "show"}
+        exit={isAdmin ? { opacity: 0, y: 0 } : "exit"}
+        style={{ maxHeight: isAdmin ? "100dvh" : "85dvh" }}
+        className={
+          isAdmin
+            ? "relative flex h-[100dvh] w-full max-w-2xl mx-auto flex-col overflow-hidden bg-zipdam-surface"
+            : "relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] border-t border-zipdam-border bg-zipdam-surface shadow-2xl pointer-events-auto md:max-w-lg md:rounded-[32px] md:border"
+        }
       >
         {/* Handle */}
-        <div
-          className="w-full flex justify-center pt-3 pb-1 shrink-0 md:hidden"
-          onClick={() => setCartOpen(false)}
-        >
-          <div className="w-12 h-1.5 bg-gray-300 rounded-full"></div>
-        </div>
+        {!isAdmin && (
+          <div
+            className="flex w-full shrink-0 justify-center pt-3 pb-1 md:hidden"
+            onClick={dismissCart}
+          >
+            <div className="h-1.5 w-12 rounded-full bg-gray-300"></div>
+          </div>
+        )}
 
         {/* Header */}
-        <div className="px-6 py-4 border-b border-zipdam-border flex justify-between items-center shrink-0">
-          <h2 className="text-xl font-bold text-zipdam-text">{TH.cart}</h2>
+        <div className={`flex shrink-0 items-center border-b border-zipdam-border ${isAdmin ? "min-h-16 px-4" : "px-6 py-4 justify-between"}`}>
+          {isAdmin && (
+            <button
+              type="button"
+              aria-label="กลับไปเลือกสินค้า"
+              onClick={dismissCart}
+              className="-ml-2 mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-zipdam-gold"
+            >
+              <span aria-hidden="true">←</span>
+              เลือกสินค้า
+            </button>
+          )}
+          <div className={isAdmin ? "flex-1" : ""}>
+            <h2 className="text-xl font-bold text-zipdam-text">{TH.cart}</h2>
+            {isAdmin && <p className="text-xs text-zipdam-muted">สั่งให้ลูกค้า</p>}
+          </div>
+          {!isAdmin && (
           <button
-            onClick={() => setCartOpen(false)}
+            onClick={dismissCart}
             className="text-zipdam-muted hover:text-zipdam-text"
+            aria-label="ปิดตะกร้า"
           >
             <svg
               className="w-6 h-6"
@@ -878,6 +952,7 @@ export const CartSheet = () => {
               />
             </svg>
           </button>
+          )}
         </div>
 
         {/* Scrollable body: admin picker + contact + items */}
