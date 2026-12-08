@@ -41,6 +41,7 @@ export default async function handler(req, res) {
         "admin_status",
         "admin_customers_search",
         "admin_customer_create",
+        "admin_directory",
         "admin_order",
       ].includes(action)
     ) {
@@ -62,6 +63,7 @@ export default async function handler(req, res) {
 
     if (action === "admin_customer_create") {
       payload.customerDisplayName = body?.customerDisplayName || "";
+      payload.storeId = body?.storeId || "";
       payload.store = body?.store || "";
       payload.area = body?.area || body?.soi || "";
       payload.phone = body?.phone || "";
