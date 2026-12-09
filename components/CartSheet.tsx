@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCart } from "./CartContext";
 import {
   getShippingFee,
@@ -113,6 +113,7 @@ export const CartSheet = () => {
   const [pickStore, setPickStore] = useState<string | null>(null);
   const adminCartHistoryEntry = useRef(false);
   const productListScrollY = useRef(0);
+  const prefersReducedMotion = useReducedMotion();
   const shippingFee = getShippingFee(itemsTotal);
   const shippingGap = SHIPPING_THRESHOLD - itemsTotal;
   const loyalty = useLoyalty(isCartOpen);
@@ -556,39 +557,51 @@ export const CartSheet = () => {
     }
   };
 
-  const renderCustomerCard = (customer: AdminCustomer) => (
-                  <button
-                    type="button"
-                    key={customer.customerId}
-                    onClick={() => chooseCustomer(customer)}
-                    className={`w-full rounded-2xl border p-4 text-left transition-colors ${
-                      selectedCustomer?.customerId === customer.customerId
-                        ? "border-zipdam-gold bg-zipdam-gold/5"
-                        : "border-zipdam-border bg-white hover:border-zipdam-gold/50"
-                    }`}
-                  >
-                    <div className="flex items-start justify-between gap-3">
-                      <div className="min-w-0">
-                        <div className="truncate font-bold text-zipdam-text">
-                          {customer.displayName}
-                        </div>
-                        <div className="mt-1 truncate text-sm text-zipdam-muted">
-                          {customer.store || "ยังไม่มีชื่อร้าน"}
-                        </div>
-                        <div className="mt-1 text-xs text-zipdam-muted">
-                          {[customer.area, customer.phone]
-                            .filter(Boolean)
-                            .join(" • ") || "ยังไม่มีข้อมูลจัดส่ง"}
-                        </div>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-zipdam-surface2 px-2 py-1 text-[10px] font-medium text-zipdam-muted">
-                        {customer.lineUserId
-                          ? `LINE …${customer.lineUserId.slice(-6)}`
-                          : customer.customerId}
-                      </span>
-                    </div>
-                  </button>
-  );
+  const renderCustomerCard = (customer: AdminCustomer) => {
+    const chosen = selectedCustomer?.customerId === customer.customerId;
+    return (
+      <motion.button
+        type="button"
+        key={customer.customerId}
+        onClick={() => chooseCustomer(customer)}
+        initial={isAdmin && !prefersReducedMotion ? { opacity: 0, y: 6 } : false}
+        animate={{ opacity: 1, y: 0 }}
+        whileTap={isAdmin && !prefersReducedMotion ? { scale: 0.97 } : undefined}
+        className={`${isAdmin ? "w-full text-left transition-colors" : "w-full border text-left transition-colors"} ${
+          isAdmin
+            ? `min-h-[72px] rounded-[26px] bg-white px-4 py-3 shadow-[0_10px_30px_rgba(24,24,24,0.045)] ${
+                chosen
+                  ? "bg-zipdam-gold/10 ring-1 ring-zipdam-gold/25"
+                  : "hover:bg-white/90"
+              }`
+            : `rounded-2xl p-4 ${
+                chosen
+                  ? "border-zipdam-gold bg-zipdam-gold/5"
+                  : "border-zipdam-border bg-white hover:border-zipdam-gold/50"
+              }`
+        }`}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate font-bold text-zipdam-text">{customer.displayName}</div>
+            <div className="mt-0.5 truncate text-sm text-zipdam-muted">
+              {customer.store || "ยังไม่มีชื่อร้าน"}
+            </div>
+            <div className="mt-1 text-xs text-zipdam-muted">
+              {[customer.area, customer.phone].filter(Boolean).join(" • ") || "ยังไม่มีข้อมูลจัดส่ง"}
+            </div>
+          </div>
+          {isAdmin ? (
+            <span className="shrink-0 text-xl font-light text-zipdam-muted" aria-hidden="true">›</span>
+          ) : (
+            <span className="shrink-0 rounded-full bg-zipdam-surface2 px-2 py-1 text-[10px] font-medium text-zipdam-muted">
+              {customer.lineUserId ? `LINE …${customer.lineUserId.slice(-6)}` : customer.customerId}
+            </span>
+          )}
+        </div>
+      </motion.button>
+    );
+  };
 
   const q = customerQuery.trim().toLowerCase();
   const queryMatches =
@@ -643,13 +656,16 @@ export const CartSheet = () => {
       const areas = [...new Set(stores.map((store) => zoneArea(store.zone)).filter(Boolean))];
       return areas.length === 1 ? areas[0] : "";
     };
-    const tile =
-      "min-h-12 w-full rounded-2xl border border-zipdam-border bg-white p-3 text-left transition-colors hover:border-zipdam-gold/50";
+    const tile = isAdmin
+      ? "min-h-14 w-full rounded-[24px] bg-white px-4 py-3 text-left shadow-[0_8px_24px_rgba(24,24,24,0.04)] transition-all active:scale-[0.97] hover:bg-white/85"
+      : "min-h-12 w-full rounded-2xl border border-zipdam-border bg-white p-3 text-left transition-colors hover:border-zipdam-gold/50";
     const back = (label: string, onClick: () => void) => (
       <button
         type="button"
         onClick={onClick}
-        className="mb-1 text-sm font-semibold text-zipdam-gold"
+        className={isAdmin
+          ? "mb-2 flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-zipdam-gold active:scale-[0.97]"
+          : "mb-1 text-sm font-semibold text-zipdam-gold"}
       >
         ← {label}
       </button>
@@ -664,7 +680,7 @@ export const CartSheet = () => {
       return (
         <>
           {back(parentLabel, () => setPickStore(null))}
-          <div className="px-1 pb-1 text-base font-bold text-zipdam-text">
+          <div className={`px-1 pb-2 text-zipdam-text ${isAdmin ? "text-xl font-bold tracking-tight" : "text-base font-bold"}`}>
             {store?.name || "ยังไม่ระบุร้าน"}
           </div>
           {people.length === 0 && (
@@ -677,7 +693,9 @@ export const CartSheet = () => {
             <button
               type="button"
               onClick={() => startCreateCustomer({ store, mode: "store" })}
-              className="min-h-12 w-full rounded-2xl border border-dashed border-zipdam-gold p-3 text-sm font-bold text-zipdam-gold"
+              className={isAdmin
+                ? "min-h-12 w-full rounded-[22px] bg-zipdam-gold/10 px-4 text-sm font-bold text-zipdam-gold shadow-[0_8px_22px_rgba(24,24,24,0.035)] active:scale-[0.97]"
+                : "min-h-12 w-full rounded-2xl border border-dashed border-zipdam-gold p-3 text-sm font-bold text-zipdam-gold"}
             >
               + เพิ่มลูกค้าใหม่
             </button>
@@ -704,7 +722,7 @@ export const CartSheet = () => {
             setPickZone(null);
             setPickGroup(null);
           })}
-          <div className="px-1 pb-1 text-base font-bold text-zipdam-text">{label}</div>
+          <div className={`px-1 pb-2 text-zipdam-text ${isAdmin ? "text-xl font-bold tracking-tight" : "text-base font-bold"}`}>{label}</div>
           <div className="space-y-2">
             {stores.map((store) => (
               <button
@@ -718,6 +736,7 @@ export const CartSheet = () => {
                   <span className="shrink-0 text-xs text-zipdam-muted">
                     {countOf(store.storeId) ? `${countOf(store.storeId)} คน` : "ยังไม่มีลูกค้า"}
                   </span>
+                  {isAdmin && <span className="text-xl font-light text-zipdam-muted" aria-hidden="true">›</span>}
                 </div>
               </button>
             ))}
@@ -725,7 +744,9 @@ export const CartSheet = () => {
           <button
             type="button"
             onClick={() => startCreateCustomer({ area, mode: "group" })}
-            className="min-h-12 w-full rounded-2xl border border-dashed border-zipdam-gold p-3 text-sm font-bold text-zipdam-gold"
+            className={isAdmin
+              ? "min-h-12 w-full rounded-[22px] bg-zipdam-gold/10 px-4 text-sm font-bold text-zipdam-gold shadow-[0_8px_22px_rgba(24,24,24,0.035)] active:scale-[0.97]"
+              : "min-h-12 w-full rounded-2xl border border-dashed border-zipdam-gold p-3 text-sm font-bold text-zipdam-gold"}
           >
             + เพิ่มลูกค้าใหม่
           </button>
@@ -749,14 +770,14 @@ export const CartSheet = () => {
     );
 
     return (
-      <div className="space-y-4">
-        <div className="grid grid-cols-3 gap-2">
+      <div className={isAdmin ? "space-y-5" : "space-y-4"}>
+        <div className={`grid grid-cols-3 ${isAdmin ? "gap-2.5" : "gap-2"}`}>
           {zoneList.map(([zone, info]) => (
             <button
               type="button"
               key={zone}
               onClick={() => setPickZone(zone)}
-              className={`${tile} ${info.people ? "" : "opacity-60"}`}
+            className={`${tile} ${isAdmin ? "rounded-2xl px-2 text-center" : ""} ${info.people ? "" : "opacity-60"}`}
             >
               <div className="font-bold text-zipdam-text">ซอย {zone}</div>
               <div className="mt-0.5 text-xs text-zipdam-muted">
@@ -766,8 +787,8 @@ export const CartSheet = () => {
           ))}
         </div>
         {specialGroups.length > 0 && (
-          <div className="border-t border-zipdam-border pt-3">
-            <p className="mb-2 text-xs font-semibold text-zipdam-muted">ร้านอื่น</p>
+          <div className={isAdmin ? "border-t border-black/[0.06] pt-4" : "border-t border-zipdam-border pt-3"}>
+            <p className="mb-2 text-xs font-semibold uppercase tracking-[0.08em] text-zipdam-muted">ร้านอื่น</p>
             <div className="grid grid-cols-2 gap-2">
               {specialGroups.map((group) => {
                 const stores = storesForGroup(group);
@@ -777,7 +798,9 @@ export const CartSheet = () => {
                     type="button"
                     key={group}
                     onClick={() => setPickGroup(group)}
-                    className="min-h-12 rounded-2xl border border-zipdam-border bg-zipdam-surface2 p-3 text-left transition-colors hover:border-zipdam-gold/50"
+                    className={isAdmin
+                      ? "min-h-14 rounded-[24px] bg-white p-3 text-left shadow-[0_8px_24px_rgba(24,24,24,0.04)] transition-all active:scale-[0.97] hover:bg-white/85"
+                      : "min-h-12 rounded-2xl border border-zipdam-border bg-zipdam-surface2 p-3 text-left transition-colors hover:border-zipdam-gold/50"}
                   >
                     <div className="font-bold text-zipdam-text">{groupLabel(group)}</div>
                     <div className="mt-0.5 text-xs text-zipdam-muted">{stores.length} ร้าน · {people} คน</div>
@@ -790,7 +813,9 @@ export const CartSheet = () => {
         <button
           type="button"
           onClick={() => startCreateCustomer()}
-          className="min-h-12 w-full rounded-2xl border border-dashed border-zipdam-border bg-white p-3 text-sm font-semibold text-zipdam-muted"
+          className={isAdmin
+            ? "min-h-12 w-full rounded-[22px] bg-white px-4 text-sm font-semibold text-zipdam-muted shadow-[0_8px_22px_rgba(24,24,24,0.035)] active:scale-[0.97]"
+            : "min-h-12 w-full rounded-2xl border border-dashed border-zipdam-border bg-white p-3 text-sm font-semibold text-zipdam-muted"}
         >
           + เพิ่มลูกค้าใหม่
         </button>
@@ -898,10 +923,21 @@ export const CartSheet = () => {
         initial={isAdmin ? { opacity: 0, y: 0 } : "hidden"}
         animate={isAdmin ? { opacity: 1, y: 0 } : "show"}
         exit={isAdmin ? { opacity: 0, y: 0 } : "exit"}
+        transition={prefersReducedMotion ? { duration: 0 } : undefined}
+        drag={isAdmin ? "x" : false}
+        dragDirectionLock={isAdmin}
+        dragConstraints={isAdmin ? { left: 0, right: 360 } : undefined}
+        dragElastic={isAdmin ? 0.08 : undefined}
+        onDragEnd={(_, info) => {
+          if (!isAdmin || typeof window === "undefined") return;
+          const shouldDismiss =
+            info.offset.x > window.innerWidth * 0.3 || info.velocity.x > 650;
+          if (shouldDismiss) dismissCart();
+        }}
         style={{ maxHeight: isAdmin ? "100dvh" : "85dvh" }}
         className={
           isAdmin
-            ? "relative flex h-[100dvh] w-full max-w-2xl mx-auto flex-col overflow-hidden bg-zipdam-surface"
+            ? "relative mx-auto flex h-[100dvh] w-full max-w-2xl flex-col overflow-hidden bg-zipdam-bg"
             : "relative flex max-h-[85vh] w-full max-w-md flex-col overflow-hidden rounded-t-[32px] border-t border-zipdam-border bg-zipdam-surface shadow-2xl pointer-events-auto md:max-w-lg md:rounded-[32px] md:border"
         }
       >
@@ -916,23 +952,27 @@ export const CartSheet = () => {
         )}
 
         {/* Header */}
-        <div className={`flex shrink-0 items-center border-b border-zipdam-border ${isAdmin ? "min-h-16 px-4" : "px-6 py-4 justify-between"}`}>
-          {isAdmin && (
+        {isAdmin ? (
+          <div className="shrink-0 border-b border-black/[0.06] bg-zipdam-bg px-5 pb-3 pt-[max(1rem,env(safe-area-inset-top))]">
             <button
               type="button"
               aria-label="กลับไปเลือกสินค้า"
               onClick={dismissCart}
-              className="-ml-2 mr-2 flex min-h-11 items-center gap-1 rounded-xl px-2 text-sm font-semibold text-zipdam-gold"
+              className="-ml-2 flex min-h-11 items-center gap-0.5 rounded-xl px-2 text-sm font-semibold text-zipdam-gold active:scale-[0.97]"
             >
-              <span aria-hidden="true">←</span>
+              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.25} d="m15 18-6-6 6-6" />
+              </svg>
               เลือกสินค้า
             </button>
-          )}
-          <div className={isAdmin ? "flex-1" : ""}>
-            <h2 className="text-xl font-bold text-zipdam-text">{TH.cart}</h2>
-            {isAdmin && <p className="text-xs text-zipdam-muted">สั่งให้ลูกค้า</p>}
+            <div className="mt-1">
+              <h2 className="text-[32px] font-bold leading-none tracking-[-0.035em] text-zipdam-text">{TH.cart}</h2>
+              <p className="mt-1 text-sm text-zipdam-muted">สั่งให้ลูกค้า</p>
+            </div>
           </div>
-          {!isAdmin && (
+        ) : (
+          <div className="flex shrink-0 items-center justify-between border-b border-zipdam-border px-6 py-4">
+            <h2 className="text-xl font-bold text-zipdam-text">{TH.cart}</h2>
           <button
             onClick={dismissCart}
             className="text-zipdam-muted hover:text-zipdam-text"
@@ -952,23 +992,25 @@ export const CartSheet = () => {
               />
             </svg>
           </button>
-          )}
-        </div>
+          </div>
+        )}
 
         {/* Scrollable body: admin picker + contact + items */}
         <div className="flex-1 min-h-0 overflow-y-auto">
         {/* Admin order mode */}
         {isAdmin && (
-          <div className="px-6 pt-4">
-            <div className="rounded-2xl border border-zipdam-gold/30 bg-zipdam-gold/5 p-3">
-              <div className="mb-2 flex items-center justify-between">
-                <span className="text-xs font-bold uppercase tracking-wide text-zipdam-gold">
-                  สั่งให้ลูกค้า
+          <div className="mx-auto w-full max-w-2xl px-4 pb-2 pt-5 sm:px-6">
+            <div className="rounded-[30px] bg-white/55 p-4 shadow-[0_14px_40px_rgba(24,24,24,0.04)]">
+              <div className="mb-3 flex items-center justify-between px-1">
+                <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.1em] text-zipdam-gold">
+                  <span className="h-1.5 w-1.5 rounded-full bg-zipdam-gold" aria-hidden="true" />
+                  ผู้รับออเดอร์
                 </span>
+                {!selectedCustomer && <span className="text-xs text-zipdam-muted">เลือกก่อนยืนยัน</span>}
               </div>
               {!selectedCustomer && (
                 <div className="space-y-3">
-                  <p className="text-sm font-semibold text-zipdam-text">
+                  <p className="text-[17px] font-semibold tracking-[-0.01em] text-zipdam-text">
                     เลือกซอย ร้าน และลูกค้า
                   </p>
                   <form
@@ -980,7 +1022,7 @@ export const CartSheet = () => {
                   >
                     <input
                       aria-label="ค้นหาลูกค้าทุกร้าน"
-                      className="min-h-11 min-w-0 flex-1 rounded-xl border border-zipdam-border bg-white px-3 text-sm text-zipdam-text placeholder:text-zipdam-muted focus:outline-none focus:ring-2 focus:ring-zipdam-gold"
+                      className="min-h-12 min-w-0 flex-1 rounded-[22px] bg-white px-4 text-sm text-zipdam-text placeholder:text-zipdam-muted shadow-[0_8px_24px_rgba(24,24,24,0.04)] focus:outline-none focus:ring-2 focus:ring-zipdam-gold"
                       placeholder="ค้นหาชื่อ ร้าน หรือเบอร์โทร"
                       value={customerQuery}
                       onChange={(event) => setCustomerQuery(event.target.value)}
@@ -988,18 +1030,37 @@ export const CartSheet = () => {
                     <button
                       type="submit"
                       disabled={customerSearching}
-                      className="min-h-11 rounded-xl border border-zipdam-gold/40 bg-white px-3 text-sm font-bold text-zipdam-gold disabled:opacity-60"
+                      className="min-h-12 rounded-[22px] bg-zipdam-gold/10 px-4 text-sm font-bold text-zipdam-gold shadow-[0_8px_20px_rgba(24,24,24,0.03)] transition-transform active:scale-[0.97] disabled:opacity-60"
                     >
                       {customerSearching ? "..." : "ค้นหา"}
                     </button>
                   </form>
 
                   {directoryLoading && !directory && (
-                    <div className="rounded-xl bg-white px-3 py-4 text-center text-sm text-zipdam-muted">
-                      กำลังโหลดรายชื่อร้าน...
+                    <div className="space-y-3 rounded-[20px] bg-white p-3" aria-label="กำลังโหลดรายชื่อร้าน">
+                      <div className="grid grid-cols-3 gap-2">
+                        {[0, 1, 2, 3, 4, 5].map((item) => (
+                          <div key={item} className={`h-14 rounded-2xl bg-zipdam-surface2 ${prefersReducedMotion ? "" : "animate-pulse"}`} />
+                        ))}
+                      </div>
+                      {[0, 1].map((item) => (
+                        <div key={item} className={`h-14 rounded-[18px] bg-zipdam-surface2 ${prefersReducedMotion ? "" : "animate-pulse"}`} />
+                      ))}
                     </div>
                   )}
-                  {directory && !customerQuery.trim() && renderDirectory()}
+                  <AnimatePresence mode="wait" initial={false}>
+                    {directory && !customerQuery.trim() && (
+                      <motion.div
+                        key={`picker-${pickZone || "root"}-${pickGroup || ""}-${pickStore || ""}`}
+                        initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        exit={prefersReducedMotion ? undefined : { opacity: 0, y: -5 }}
+                        transition={{ duration: prefersReducedMotion ? 0 : 0.18 }}
+                      >
+                        {renderDirectory()}
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
                   {directory && customerQuery.trim() && (
                     <div className="space-y-2">
                       <p className="px-1 text-xs font-semibold text-zipdam-muted">
@@ -1008,14 +1069,14 @@ export const CartSheet = () => {
                       {queryMatches.length ? (
                         queryMatches.map(renderCustomerCard)
                       ) : (
-                        <div className="rounded-xl bg-white px-3 py-4 text-center text-sm text-zipdam-muted">
+                        <div className="rounded-[22px] bg-white px-3 py-4 text-center text-sm text-zipdam-muted shadow-[0_8px_22px_rgba(24,24,24,0.035)]">
                           ไม่พบลูกค้า ลองเลือกซอยและร้านเพื่อเพิ่มคนใหม่
                         </div>
                       )}
                       <button
                         type="button"
                         onClick={() => startCreateCustomer()}
-                        className="min-h-11 w-full rounded-xl border border-dashed border-zipdam-border bg-white px-3 text-sm font-semibold text-zipdam-muted"
+                        className="min-h-12 w-full rounded-[22px] bg-white px-4 text-sm font-semibold text-zipdam-muted shadow-[0_8px_22px_rgba(24,24,24,0.035)] active:scale-[0.97]"
                       >
                         + เพิ่มลูกค้าใหม่
                       </button>
@@ -1032,7 +1093,7 @@ export const CartSheet = () => {
                         </div>
                       )}
                       {!customerSearching && !customerSearchError && customerResults.length === 0 && (
-                        <div className="rounded-xl bg-white px-3 py-4 text-center text-sm text-zipdam-muted">
+                        <div className="rounded-[22px] bg-white px-3 py-4 text-center text-sm text-zipdam-muted shadow-[0_8px_22px_rgba(24,24,24,0.035)]">
                           ไม่พบลูกค้า
                         </div>
                       )}
@@ -1040,7 +1101,7 @@ export const CartSheet = () => {
                       <button
                         type="button"
                         onClick={() => startCreateCustomer()}
-                        className="min-h-11 w-full rounded-xl border border-dashed border-zipdam-border bg-white px-3 text-sm font-semibold text-zipdam-muted"
+                        className="min-h-12 w-full rounded-[22px] bg-white px-4 text-sm font-semibold text-zipdam-muted shadow-[0_8px_22px_rgba(24,24,24,0.035)] active:scale-[0.97]"
                       >
                         + เพิ่มลูกค้าใหม่
                       </button>
@@ -1049,14 +1110,19 @@ export const CartSheet = () => {
                 </div>
               )}
               {orderMode === "ADMIN" && selectedCustomer && (
-                <div className="w-full rounded-xl border border-zipdam-border bg-white p-3 text-left">
+                <motion.div
+                  layout={!prefersReducedMotion}
+                  initial={prefersReducedMotion ? false : { opacity: 0, scale: 0.98 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  className="w-full rounded-[26px] bg-white p-4 text-left shadow-[0_12px_32px_rgba(24,24,24,0.045)]"
+                >
                   <div className="flex items-start justify-between gap-3">
                     <button
                       type="button"
                       onClick={changeCustomer}
                       className="min-w-0 flex-1 text-left"
                     >
-                      <div className="font-bold text-zipdam-text">
+                      <div className="text-[17px] font-bold tracking-[-0.01em] text-zipdam-text">
                         {selectedCustomer.store || "ยังไม่มีชื่อร้าน"}
                       </div>
                       <div className="mt-0.5 text-xs text-zipdam-muted">
@@ -1076,20 +1142,20 @@ export const CartSheet = () => {
                       <button
                         type="button"
                         onClick={changeCustomer}
-                        className="text-xs font-semibold text-zipdam-gold"
+                        className="min-h-8 rounded-full bg-zipdam-gold/10 px-3 text-xs font-bold text-zipdam-gold active:scale-[0.97]"
                       >
                         เปลี่ยน
                       </button>
                       <button
                         type="button"
                         onClick={() => setShowContactModal(true)}
-                        className="text-xs font-semibold text-zipdam-muted underline"
+                        className="text-xs font-semibold text-zipdam-muted underline underline-offset-2"
                       >
                         แก้ที่อยู่
                       </button>
                     </div>
                   </div>
-                </div>
+                </motion.div>
               )}
             </div>
           </div>
@@ -1135,69 +1201,84 @@ export const CartSheet = () => {
         )}
 
         {/* Items Scroll */}
-        <div className="mt-4 p-6 space-y-6 bg-zipdam-bg/50">
+        <div className={isAdmin ? "mx-auto mt-3 w-full max-w-2xl space-y-3 px-4 pb-6 sm:px-6" : "mt-4 space-y-6 bg-zipdam-bg/50 p-6"}>
+          {isAdmin && (
+            <p className="flex items-center gap-2 px-1 pt-2 text-xs font-semibold uppercase tracking-[0.1em] text-zipdam-muted">
+              <span className="h-1.5 w-1.5 rounded-full bg-zipdam-gold" aria-hidden="true" />
+              รายการสินค้า
+            </p>
+          )}
           {items.length === 0 ? (
-            <div className="text-center py-10 text-zipdam-muted">
+            <div className={`text-center text-zipdam-muted ${isAdmin ? "rounded-[28px] bg-white py-12 shadow-[0_12px_32px_rgba(24,24,24,0.04)]" : "py-10"}`}>
               {TH.emptyCart}
             </div>
           ) : (
             items.map((item) => (
-              <div key={item.id} className="flex gap-4">
+              <motion.div
+                key={item.id}
+                layout={!prefersReducedMotion}
+                initial={isAdmin && !prefersReducedMotion ? { opacity: 0, y: 8 } : false}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, x: -18 }}
+                className={isAdmin ? "flex gap-4 rounded-[28px] bg-white p-3 shadow-[0_12px_32px_rgba(24,24,24,0.04)]" : "flex gap-4"}
+              >
                 <ProductImage
                   product={item}
-                  className="w-16 h-16 rounded-xl bg-white p-1 shrink-0"
+                  className={isAdmin ? "h-20 w-20 shrink-0 rounded-[18px] bg-zipdam-surface2 p-1.5" : "h-16 w-16 shrink-0 rounded-xl bg-white p-1"}
                 />
                 <div className="flex-1 flex flex-col justify-between">
                   <div>
                     <div className="flex justify-between items-start">
-                      <h3 className="font-semibold text-zipdam-text">
+                      <h3 className={`${isAdmin ? "pr-2 text-[16px] font-semibold leading-snug tracking-[-0.01em]" : "font-semibold"} text-zipdam-text`}>
                         {item.name}
                       </h3>
-                      <span className="font-bold text-sm text-zipdam-gold">
+                      <span className={`${isAdmin ? "text-base text-zipdam-text" : "text-sm text-zipdam-gold"} font-bold`}>
                         {formatTHB(currentPrice(item) * item.qty)}
                       </span>
                     </div>
-                    <p className="text-xs text-zipdam-muted">
+                    <p className={`${isAdmin ? "mt-1" : ""} text-xs text-zipdam-muted`}>
                       {item.brand} • {sizeLabel(item) || packLabel(item)}
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-4 mt-2">
-                    <div className="flex items-center bg-white rounded-lg border border-zipdam-border shadow-sm">
+                  <div className={`${isAdmin ? "mt-3" : "mt-2"} flex items-center gap-4`}>
+                    <div className={`${isAdmin ? "rounded-full border-transparent bg-zipdam-surface2 px-1" : "rounded-lg border border-zipdam-border bg-white shadow-sm"} flex items-center`}>
                       <button
                         onClick={() => updateQty(item.id, -1)}
                         aria-label={`ลด ${item.name}`}
-                        className="w-9 h-9 flex items-center justify-center text-zipdam-muted hover:text-zipdam-text"
+                        className={`${isAdmin ? "h-9 w-9 rounded-full text-lg active:scale-90" : "h-9 w-9"} flex items-center justify-center text-zipdam-muted hover:text-zipdam-text`}
                       >
                         -
                       </button>
-                      <span className="text-sm font-semibold w-6 text-center text-zipdam-text">
+                      <span className={`${isAdmin ? "w-7" : "w-6"} text-center text-sm font-semibold text-zipdam-text`}>
                         {item.qty}
                       </span>
                       <button
                         onClick={() => updateQty(item.id, 1)}
                         aria-label={`เพิ่ม ${item.name}`}
-                        className="w-9 h-9 flex items-center justify-center text-zipdam-muted hover:text-zipdam-text"
+                        className={`${isAdmin ? "h-9 w-9 rounded-full text-lg active:scale-90" : "h-9 w-9"} flex items-center justify-center text-zipdam-muted hover:text-zipdam-text`}
                       >
                         +
                       </button>
                     </div>
                     <button
                       onClick={() => removeFromCart(item.id)}
-                      className="text-xs text-zipdam-danger font-medium underline"
+                      className={`${isAdmin ? "rounded-full px-2 py-1" : "underline"} text-xs font-medium text-zipdam-danger`}
                     >
                       {TH.remove}
                     </button>
                   </div>
                 </div>
-              </div>
+              </motion.div>
             ))
           )}
         </div>
         </div>
 
         {/* Footer Totals */}
-        <div className="shrink-0 p-6 bg-zipdam-surface border-t border-zipdam-border pb-[max(2.5rem,env(safe-area-inset-bottom))] md:pb-6">
+        <div className={isAdmin
+          ? "shrink-0 border-t border-black/[0.06] bg-zipdam-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6"
+          : "shrink-0 border-t border-zipdam-border bg-zipdam-surface p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] md:pb-6"}>
           {orderMode === "SELF" && loyalty && itemsTotal > 0 && (
             <div className="mb-3">
               <LoyaltyBar
@@ -1207,7 +1288,7 @@ export const CartSheet = () => {
               />
             </div>
           )}
-          <div className="space-y-2 mb-4 text-sm">
+          <div className={isAdmin ? "mx-auto mb-3 max-w-2xl rounded-[24px] bg-white p-4 text-sm shadow-[0_12px_32px_rgba(24,24,24,0.04)]" : "mb-4 space-y-2 text-sm"}>
             <div className="flex justify-between text-zipdam-muted">
               <span>{TH.subtotal}</span>
               <span>{formatTHB(itemsTotal)}</span>
@@ -1222,17 +1303,24 @@ export const CartSheet = () => {
                 {formatTHB(SHIPPING_FEE)}
               </p>
             )}
-            <div className="flex justify-between font-bold text-lg text-zipdam-text pt-2 border-t border-zipdam-border">
+            <div className={`flex justify-between border-t pt-2 text-zipdam-text ${isAdmin ? "mt-2 border-black/[0.06] text-[17px] font-bold" : "border-zipdam-border text-lg font-bold"}`}>
               <span>{TH.total}</span>
-              <span className="text-transparent bg-clip-text bg-zipdam-gradient">
+              <motion.span
+                key={grandTotal}
+                initial={prefersReducedMotion ? false : { opacity: 0.35, y: 4 }}
+                animate={{ opacity: 1, y: 0 }}
+                className={isAdmin ? "text-zipdam-text" : "bg-zipdam-gradient bg-clip-text text-transparent"}
+              >
                 {formatTHB(grandTotal)}
-              </span>
+              </motion.span>
             </div>
           </div>
 
           <motion.button
-            whileTap={tapScale}
-            className="w-full bg-zipdam-gradient text-white h-14 rounded-xl font-bold text-lg shadow-lg shadow-zipdam-gold/20 disabled:opacity-50 disabled:cursor-not-allowed hover:shadow-xl transition-shadow"
+            whileTap={prefersReducedMotion ? undefined : (isAdmin ? { scale: 0.97 } : tapScale)}
+            className={isAdmin
+              ? "mx-auto flex h-14 w-full max-w-2xl items-center justify-between rounded-[22px] bg-zipdam-text px-5 text-white shadow-[0_12px_28px_rgba(20,20,20,0.22)] transition-shadow disabled:cursor-not-allowed disabled:opacity-50"
+              : "h-14 w-full rounded-xl bg-zipdam-gradient text-lg font-bold text-white shadow-lg shadow-zipdam-gold/20 transition-shadow hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"}
             disabled={items.length === 0 || isSubmitting}
             onClick={() => performCheckout()}
           >
@@ -1241,6 +1329,24 @@ export const CartSheet = () => {
                 <span className="w-4 h-4 border-2 border-white/60 border-t-transparent rounded-full animate-spin"></span>
                 <span>กำลังสั่งซื้อ...</span>
               </span>
+            ) : isAdmin ? (
+              <>
+                <span className="flex flex-col items-start">
+                  <span className="text-[11px] font-medium text-white/65">รวมทั้งหมด</span>
+                  <motion.span
+                    key={`checkout-${grandTotal}`}
+                    initial={prefersReducedMotion ? false : { opacity: 0.35, y: 3 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="text-base font-bold tabular-nums"
+                  >
+                    {formatTHB(grandTotal)}
+                  </motion.span>
+                </span>
+                <span className="flex items-center gap-1 text-base font-bold">
+                  {TH.placeOrder}
+                  <span aria-hidden="true">›</span>
+                </span>
+              </>
             ) : (
               TH.placeOrder
             )}
