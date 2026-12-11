@@ -15,6 +15,7 @@ import {
   requireLiffAuth,
   restartLiffAuth,
 } from "../lib/liffAuth";
+import { checkAdminStatus, readCachedAdminStatus } from "../lib/adminStatus";
 import { AdminCustomer, AdminStore, NewAdminCustomer } from "../types";
 import { forgetLoyalty, useLoyalty } from "../lib/loyalty";
 import { currentPrice, packLabel, sizeLabel } from "../lib/product";
@@ -89,8 +90,10 @@ export const CartSheet = () => {
   const [contactLoading, setContactLoading] = useState(false);
   const [isSavingContact, setIsSavingContact] = useState(false);
   const [adminChecked, setAdminChecked] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [orderMode, setOrderMode] = useState<"SELF" | "ADMIN">("SELF");
+  const [isAdmin, setIsAdmin] = useState(readCachedAdminStatus);
+  const [orderMode, setOrderMode] = useState<"SELF" | "ADMIN">(
+    readCachedAdminStatus() ? "ADMIN" : "SELF",
+  );
   const [selectedCustomer, setSelectedCustomer] =
     useState<AdminCustomer | null>(null);
   const [customerQuery, setCustomerQuery] = useState("");
@@ -123,6 +126,19 @@ export const CartSheet = () => {
   const [pricingSupported, setPricingSupported] = useState(false);
   // Admin can type a quantity (e.g. 144) instead of pressing + many times.
   const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
+  useEffect(() => {
+    const syncAdminStatus = () => {
+      const admin = readCachedAdminStatus();
+      setIsAdmin(admin);
+      setOrderMode(admin ? "ADMIN" : "SELF");
+    };
+    window.addEventListener("zipdam-admin-change", syncAdminStatus);
+    window.addEventListener("storage", syncAdminStatus);
+    return () => {
+      window.removeEventListener("zipdam-admin-change", syncAdminStatus);
+      window.removeEventListener("storage", syncAdminStatus);
+    };
+  }, []);
   const commitQty = (id: string, currentQty: number, raw: string) => {
     const next = Math.floor(Number(raw));
     if (next >= 1 && next !== currentQty) updateQty(id, next - currentQty);
@@ -249,37 +265,21 @@ export const CartSheet = () => {
     let cancelled = false;
     (async () => {
       try {
-        const { idToken, lineUserId, displayName } = await requireLiffAuth();
-        const response = await fetch("/api/admin", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            action: "admin_status",
-            idToken,
-            lineUserId,
-            displayName,
-          }),
-        });
-        const data = await response.json().catch(() => ({}));
-        if (isExpiredLineTokenError(data?.error)) {
-          await restartLiffAuth();
-        }
-        const admin = Boolean(response.ok && data.isAdmin);
+        const admin = await checkAdminStatus();
         if (!cancelled) setIsAdmin(admin);
-        // StickyCartBar shows admins a small movable cart dot instead of the full bar.
-        if (response.ok && typeof window !== "undefined") {
-          if (admin) window.localStorage.setItem("zipdam_is_admin", "1");
-          else window.localStorage.removeItem("zipdam_is_admin");
-          window.dispatchEvent(new Event("zipdam-admin-change"));
-        }
         // แอดมินสั่งให้ลูกค้าเสมอ (ไม่มีโหมดสั่งให้ตัวเองแล้ว) — ล้างที่อยู่ของแอดมินออก ให้เลือกลูกค้าแทน
         if (!cancelled && admin) {
           setOrderMode("ADMIN");
           setSelectedCustomer(null);
           setContactInfo(EMPTY_CONTACT);
+        } else if (!cancelled) {
+          setOrderMode("SELF");
         }
       } catch (_) {
-        if (!cancelled) setIsAdmin(false);
+        if (!cancelled) {
+          setIsAdmin(false);
+          setOrderMode("SELF");
+        }
       } finally {
         if (!cancelled) setAdminChecked(true);
       }

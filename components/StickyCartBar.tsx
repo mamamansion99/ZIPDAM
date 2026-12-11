@@ -4,14 +4,15 @@ import { useCart } from './CartContext';
 import { slideUpSheet, tapScale } from '../lib/motion';
 import { TH, formatTHB } from '../lib/i18n';
 import { SHIPPING_FEE, SHIPPING_THRESHOLD } from '../lib/tokens';
+import {
+  checkAdminStatus,
+  getKnownAdminStatus,
+  readCachedAdminStatus,
+} from '../lib/adminStatus';
 
-const ADMIN_KEY = 'zipdam_is_admin';
 const DOT_POS_KEY = 'zipdam_cart_dot_pos';
 const DOT_SIZE = 60;
 const EDGE = 16;
-
-const readIsAdmin = () =>
-  typeof window !== 'undefined' && window.localStorage.getItem(ADMIN_KEY) === '1';
 
 /** Admin-only: a small round cart button the admin can drag to any spot. Tap opens the full cart page. */
 const CartDot = () => {
@@ -78,17 +79,29 @@ const CartDot = () => {
 
 export const StickyCartBar = () => {
   const { itemsCount, itemsTotal, grandTotal, setCartOpen } = useCart();
-  const [isAdmin, setIsAdmin] = useState(readIsAdmin);
+  const [isAdmin, setIsAdmin] = useState(readCachedAdminStatus);
+  const [adminChecking, setAdminChecking] = useState(() => getKnownAdminStatus() === null);
   useEffect(() => {
-    const sync = () => setIsAdmin(readIsAdmin());
+    let cancelled = false;
+    const sync = () => setIsAdmin(readCachedAdminStatus());
     window.addEventListener('zipdam-admin-change', sync);
     window.addEventListener('storage', sync);
+    void checkAdminStatus()
+      .catch(() => {
+        // Keep the cached hint on a transient network failure; the backend still checks every action.
+      })
+      .finally(() => {
+        if (!cancelled) setAdminChecking(false);
+      });
     return () => {
+      cancelled = true;
       window.removeEventListener('zipdam-admin-change', sync);
       window.removeEventListener('storage', sync);
     };
   }, []);
 
+  // Do not briefly show the customer bar to a first-time admin while the initial check is pending.
+  if (adminChecking && !isAdmin) return null;
   if (isAdmin) {
     return <AnimatePresence>{itemsCount > 0 && <CartDot />}</AnimatePresence>;
   }
