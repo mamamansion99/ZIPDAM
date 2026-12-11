@@ -329,8 +329,10 @@ export const CartSheet = () => {
     setCartOpen(false);
   };
 
+  // Admin orders only need the shop; area/phone may be blank (e.g. hotels with no zone).
   const missingContact = () =>
-    !contactInfo.store || !contactInfo.area || !contactInfo.phone;
+    !contactInfo.store ||
+    (orderMode !== "ADMIN" && (!contactInfo.area || !contactInfo.phone));
 
   const saveContactProfile = async () => {
     if (isSavingContact) return;
