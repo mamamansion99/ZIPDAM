@@ -95,6 +95,43 @@ assert.equal(forwardedPayload.customerDisplayName, "New customer");
 assert.equal(forwardedPayload.store, "New store");
 assert.equal("ignoredPrivateField" in forwardedPayload, false);
 
+const pricedResponse = createResponse();
+await handler(
+  {
+    method: "POST",
+    body: {
+      action: "admin_order",
+      idToken: "token",
+      lineUserId: `U${"a".repeat(32)}`,
+      selectedCustomerId: "MANUAL-0009",
+      cart: [{ id: "SKU-1", qty: 12, unitPrice: "85" }],
+    },
+  },
+  pricedResponse,
+);
+assert.equal(forwardedPayload.cart[0].unitPrice, 85);
+
+const pricesResponse = createResponse();
+await handler(
+  {
+    method: "POST",
+    body: {
+      action: "admin_store_prices",
+      idToken: "token",
+      lineUserId: `U${"a".repeat(32)}`,
+      selectedCustomerId: "MANUAL-0009",
+      store: "Purple Drug",
+      extra: "dropped",
+    },
+  },
+  pricesResponse,
+);
+assert.equal(pricesResponse.statusCode, 200);
+assert.equal(forwardedPayload.action, "admin_store_prices");
+assert.equal(forwardedPayload.selectedCustomerId, "MANUAL-0009");
+assert.equal(forwardedPayload.store, "Purple Drug");
+assert.equal("extra" in forwardedPayload, false);
+
 const invalidResponse = createResponse();
 await handler(
   {

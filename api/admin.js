@@ -43,6 +43,7 @@ export default async function handler(req, res) {
         "admin_customer_create",
         "admin_directory",
         "admin_order",
+        "admin_store_prices",
       ].includes(action)
     ) {
       res.status(400).json({ ok: false, error: "Invalid admin action" });
@@ -70,6 +71,11 @@ export default async function handler(req, res) {
       payload.address = body?.address || body?.defaultAddress || "";
     }
 
+    if (action === "admin_store_prices") {
+      payload.selectedCustomerId = body?.selectedCustomerId || "";
+      payload.store = body?.store || "";
+    }
+
     if (action === "admin_order") {
       const cart = Array.isArray(body?.cart)
         ? body.cart.map((item) => ({
@@ -78,6 +84,9 @@ export default async function handler(req, res) {
             Size: item?.Size || item?.size || "",
             Name: item?.Name || item?.name || "",
             qty: item?.qty ?? item?.quantity ?? 0,
+            ...(Number(item?.unitPrice) > 0
+              ? { unitPrice: Number(item.unitPrice) }
+              : {}),
           }))
         : [];
       if (!cart.length) {

@@ -87,6 +87,9 @@ function answer(path: string, body: any): unknown {
       if (body.action === 'admin_customer_create') {
         return { ok: true, customer: { lineUserId: '', customerId: 'MANUAL-NEW', displayName: body.customerDisplayName, store: body.store, storeId: body.storeId || '', area: body.area, phone: body.phone, defaultAddress: body.address || '', type: 'MANUAL', status: 'ACTIVE' } };
       }
+      if (body.action === 'admin_store_prices') {
+        return { ok: true, prices: { 'ONE-0029': { unitPrice: 85, orderId: 'PREVIEW' } } };
+      }
       if (body.action === 'admin_order') return { ok: true, orderId: 'PREVIEW-ADMIN' };
       return { ok: true, isAdmin: admin };
     }

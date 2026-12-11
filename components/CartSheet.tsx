@@ -77,8 +77,7 @@ export const CartSheet = () => {
     items,
     updateQty,
     removeFromCart,
-    itemsTotal,
-    grandTotal,
+    itemsTotal: cartItemsTotal,
     clearCart,
     triggerOrderSuccess,
   } = useCart();
@@ -114,9 +113,74 @@ export const CartSheet = () => {
   const adminCartHistoryEntry = useRef(false);
   const productListScrollY = useRef(0);
   const prefersReducedMotion = useReducedMotion();
+  // Admin orders for shops/hotels can carry a negotiated price per item.
+  // priceDraft holds what the admin typed; lastPrices is what this shop paid last time.
+  const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
+  const [lastPrices, setLastPrices] = useState<Record<string, number>>({});
+  const [pricesLoading, setPricesLoading] = useState(false);
+  // Only offer price editing once the backend answered admin_store_prices, so an
+  // older backend (which would ignore unitPrice) never records a different price.
+  const [pricingSupported, setPricingSupported] = useState(false);
+  const adminPricing =
+    isAdmin && orderMode === "ADMIN" && Boolean(selectedCustomer) && pricingSupported;
+  const priceOf = (item: (typeof items)[number]) => {
+    if (!adminPricing) return currentPrice(item);
+    const typed = Number(priceDraft[item.id]);
+    return typed > 0 ? typed : currentPrice(item);
+  };
+  const itemsTotal = adminPricing
+    ? items.reduce((sum, item) => sum + Math.round(priceOf(item) * item.qty), 0)
+    : cartItemsTotal;
   const shippingFee = getShippingFee(itemsTotal);
+  const grandTotal = itemsTotal + shippingFee;
   const shippingGap = SHIPPING_THRESHOLD - itemsTotal;
   const loyalty = useLoyalty(isCartOpen);
+
+  const selectedCustomerId = selectedCustomer?.customerId || "";
+  const selectedStoreName = selectedCustomer?.store || "";
+  useEffect(() => {
+    setPriceDraft({});
+    setLastPrices({});
+    if (!isAdmin || !selectedCustomerId) return;
+    let cancelled = false;
+    setPricesLoading(true);
+    (async () => {
+      try {
+        const auth = await requireLiffAuth();
+        const response = await fetch("/api/admin", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: JSON.stringify({
+            action: "admin_store_prices",
+            idToken: auth.idToken,
+            lineUserId: auth.lineUserId,
+            displayName: auth.displayName,
+            selectedCustomerId,
+            store: selectedStoreName,
+          }),
+        });
+        const data = await response.json().catch(() => ({}));
+        if (cancelled || !response.ok || data.ok === false) return;
+        setPricingSupported(true);
+        const last: Record<string, number> = {};
+        Object.entries(data.prices || {}).forEach(([sku, info]) => {
+          const price = Number((info as { unitPrice?: number })?.unitPrice);
+          if (price > 0) last[sku] = price;
+        });
+        setLastPrices(last);
+        setPriceDraft(
+          Object.fromEntries(Object.entries(last).map(([sku, price]) => [sku, String(price)])),
+        );
+      } catch (_) {
+        // Prefill is a convenience; the admin can still type prices.
+      } finally {
+        if (!cancelled) setPricesLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isAdmin, selectedCustomerId, selectedStoreName]);
 
   // load cached + server profile
   useEffect(() => {
@@ -854,6 +918,7 @@ export const CartSheet = () => {
           Size: i.size,
           Name: i.name,
           qty: i.qty,
+          ...(orderMode === "ADMIN" ? { unitPrice: priceOf(i) } : {}),
         })),
       };
 
@@ -1233,12 +1298,40 @@ export const CartSheet = () => {
                         {item.name}
                       </h3>
                       <span className={`${isAdmin ? "text-base text-zipdam-text" : "text-sm text-zipdam-gold"} font-bold`}>
-                        {formatTHB(currentPrice(item) * item.qty)}
+                        {formatTHB(Math.round(priceOf(item) * item.qty))}
                       </span>
                     </div>
                     <p className={`${isAdmin ? "mt-1" : ""} text-xs text-zipdam-muted`}>
                       {item.brand} • {sizeLabel(item) || packLabel(item)}
                     </p>
+                    {adminPricing && (
+                      <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        <label className="flex items-center gap-1.5 rounded-full bg-zipdam-surface2 py-1 pl-3 pr-1">
+                          <span className="text-zipdam-muted">ราคาละ ฿</span>
+                          <input
+                            type="number"
+                            inputMode="decimal"
+                            min={0}
+                            step="any"
+                            value={priceDraft[item.id] ?? ""}
+                            placeholder={String(currentPrice(item))}
+                            onChange={(event) =>
+                              setPriceDraft((draft) => ({ ...draft, [item.id]: event.target.value }))
+                            }
+                            aria-label={`ราคาขาย ${item.name}`}
+                            className="w-20 rounded-full bg-white px-2 py-1 text-right text-sm font-semibold text-zipdam-text outline-none focus:ring-2 focus:ring-zipdam-gold/40"
+                          />
+                        </label>
+                        {lastPrices[item.id] ? (
+                          <span className="text-zipdam-gold">ร้านนี้ครั้งก่อน ฿{lastPrices[item.id]}</span>
+                        ) : pricesLoading ? (
+                          <span className="text-zipdam-muted">กำลังดูราคาเดิม…</span>
+                        ) : null}
+                        {priceOf(item) !== currentPrice(item) && (
+                          <span className="text-zipdam-muted">ราคาเว็บ ฿{currentPrice(item)}</span>
+                        )}
+                      </div>
+                    )}
                   </div>
 
                   <div className={`${isAdmin ? "mt-3" : "mt-2"} flex items-center gap-4`}>
