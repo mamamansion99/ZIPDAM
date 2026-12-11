@@ -266,6 +266,12 @@ export const CartSheet = () => {
         }
         const admin = Boolean(response.ok && data.isAdmin);
         if (!cancelled) setIsAdmin(admin);
+        // StickyCartBar shows admins a small movable cart dot instead of the full bar.
+        if (response.ok && typeof window !== "undefined") {
+          if (admin) window.localStorage.setItem("zipdam_is_admin", "1");
+          else window.localStorage.removeItem("zipdam_is_admin");
+          window.dispatchEvent(new Event("zipdam-admin-change"));
+        }
         // แอดมินสั่งให้ลูกค้าเสมอ (ไม่มีโหมดสั่งให้ตัวเองแล้ว) — ล้างที่อยู่ของแอดมินออก ให้เลือกลูกค้าแทน
         if (!cancelled && admin) {
           setOrderMode("ADMIN");
