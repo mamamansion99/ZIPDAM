@@ -121,6 +121,16 @@ export const CartSheet = () => {
   // Only offer price editing once the backend answered admin_store_prices, so an
   // older backend (which would ignore unitPrice) never records a different price.
   const [pricingSupported, setPricingSupported] = useState(false);
+  // Admin can type a quantity (e.g. 144) instead of pressing + many times.
+  const [qtyDraft, setQtyDraft] = useState<Record<string, string>>({});
+  const commitQty = (id: string, currentQty: number, raw: string) => {
+    const next = Math.floor(Number(raw));
+    if (next >= 1 && next !== currentQty) updateQty(id, next - currentQty);
+    setQtyDraft((draft) => {
+      const { [id]: _, ...rest } = draft;
+      return rest;
+    });
+  };
   const adminPricing =
     isAdmin && orderMode === "ADMIN" && Boolean(selectedCustomer) && pricingSupported;
   const priceOf = (item: (typeof items)[number]) => {
@@ -1343,9 +1353,32 @@ export const CartSheet = () => {
                       >
                         -
                       </button>
-                      <span className={`${isAdmin ? "w-7" : "w-6"} text-center text-sm font-semibold text-zipdam-text`}>
-                        {item.qty}
-                      </span>
+                      {isAdmin ? (
+                        <input
+                          type="number"
+                          inputMode="numeric"
+                          min={1}
+                          step={1}
+                          value={qtyDraft[item.id] ?? String(item.qty)}
+                          onFocus={(event) => event.currentTarget.select()}
+                          onChange={(event) => {
+                            const raw = event.target.value;
+                            setQtyDraft((draft) => ({ ...draft, [item.id]: raw }));
+                            const next = Math.floor(Number(raw));
+                            if (next >= 1 && next !== item.qty) updateQty(item.id, next - item.qty);
+                          }}
+                          onBlur={(event) => commitQty(item.id, item.qty, event.target.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") event.currentTarget.blur();
+                          }}
+                          aria-label={`จำนวน ${item.name}`}
+                          className="w-14 appearance-none rounded-full bg-white py-1 text-center text-sm font-semibold text-zipdam-text outline-none focus:ring-2 focus:ring-zipdam-gold/40 [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+                        />
+                      ) : (
+                        <span className="w-6 text-center text-sm font-semibold text-zipdam-text">
+                          {item.qty}
+                        </span>
+                      )}
                       <button
                         onClick={() => updateQty(item.id, 1)}
                         aria-label={`เพิ่ม ${item.name}`}
