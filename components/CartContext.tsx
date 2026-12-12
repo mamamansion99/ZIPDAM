@@ -5,11 +5,13 @@ import { Product, CartItem } from '../types';
 import { getShippingFee } from '../lib/tokens';
 import { currentPrice } from '../lib/product';
 import { LoyaltyProgress } from '../lib/loyalty';
+import { ShipRound } from '../types';
 
 interface OrderSuccessState {
   orderId?: string;
   /** Progress returned with the order, already including it. */
   loyalty?: LoyaltyProgress | null;
+  shipRound?: ShipRound | null;
 }
 
 interface CartContextType {
@@ -25,7 +27,7 @@ interface CartContextType {
   setCartOpen: (open: boolean) => void;
   lastAddedId: string | null;
   orderSuccess: OrderSuccessState | null;
-  triggerOrderSuccess: (orderId?: string, loyalty?: LoyaltyProgress | null) => void;
+  triggerOrderSuccess: (orderId?: string, loyalty?: LoyaltyProgress | null, shipRound?: ShipRound | null) => void;
   dismissOrderSuccess: () => void;
 }
 
@@ -114,8 +116,8 @@ export function CartProvider({ children }: { children?: React.ReactNode }) {
 
   const clearCart = () => setItems([]);
 
-  const triggerOrderSuccess = (orderId?: string, loyalty?: LoyaltyProgress | null) =>
-    setOrderSuccess({ orderId, loyalty });
+  const triggerOrderSuccess = (orderId?: string, loyalty?: LoyaltyProgress | null, shipRound?: ShipRound | null) =>
+    setOrderSuccess({ orderId, loyalty, shipRound });
 
   const dismissOrderSuccess = () => setOrderSuccess(null);
 

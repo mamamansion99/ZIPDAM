@@ -2,7 +2,6 @@ import React from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { useCart } from './CartContext';
 import { TH } from '../lib/i18n';
-import { LoyaltyBar } from './LoyaltyBar';
 
 export const OrderSuccess = () => {
   const { orderSuccess, dismissOrderSuccess } = useCart();
@@ -49,8 +48,13 @@ export const OrderSuccess = () => {
                   </p>
                 )}
               </div>
-              {orderSuccess.loyalty?.eligible && (
-                <LoyaltyBar loyalty={orderSuccess.loyalty} title={TH.loyaltyNow} />
+              {orderSuccess.shipRound && (
+                <div className="rounded-2xl bg-zipdam-success/10 px-4 py-3 text-left" aria-label={TH.shipRound}>
+                  <p className="text-sm font-bold text-zipdam-success">
+                    🚚 {orderSuccess.shipRound.roundLabel} ({orderSuccess.shipRound.roundDate})
+                  </p>
+                  <p className="mt-1 text-xs text-zipdam-muted">{orderSuccess.shipRound.cutoffText}</p>
+                </div>
               )}
               <motion.button
                 whileTap={{ scale: 0.97 }}

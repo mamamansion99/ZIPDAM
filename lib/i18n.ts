@@ -56,6 +56,8 @@ export const TH = {
   orderSuccessMessage: "สรุปรายการสินค้านั้นได้ส่งไปในแชท LINE พร้อมราคาเรียบร้อยแล้วครับ",
   orderSuccessHint: "กดปิดหน้านี้และกลับไปที่ LINE ได้เลยครับ",
   orderSuccessCTA: "ปิดหน้านี้และกลับไปที่ LINE",
+  shipRound: "รอบจัดส่ง",
+  shipRoundLatest: "ช้าสุดไม่เกิน",
   // Filters
   filterAll: "ทั้งหมด",
   filterCondom: "ถุงยาง",

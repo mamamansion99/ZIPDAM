@@ -51,6 +51,13 @@ export interface AdminStore {
 
 export type SortOption = 'relevance' | 'priceLow' | 'priceHigh';
 
+export interface ShipRound {
+  roundLabel: string;
+  roundDate: string;
+  latestDate: string;
+  cutoffText: string;
+}
+
 export interface OrderPayload {
   action: 'order' | 'admin_order';
   idToken: string;

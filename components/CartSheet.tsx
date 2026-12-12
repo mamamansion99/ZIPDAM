@@ -17,9 +17,8 @@ import {
 } from "../lib/liffAuth";
 import { checkAdminStatus, readCachedAdminStatus } from "../lib/adminStatus";
 import { AdminCustomer, AdminStore, NewAdminCustomer } from "../types";
-import { forgetLoyalty, useLoyalty } from "../lib/loyalty";
+import { forgetLoyalty } from "../lib/loyalty";
 import { currentPrice, packLabel, sizeLabel } from "../lib/product";
-import { LoyaltyBar } from "./LoyaltyBar";
 import { ProductImage } from "./ProductImage";
 
 type ContactInfo = {
@@ -160,7 +159,6 @@ export const CartSheet = () => {
   const shippingFee = getShippingFee(itemsTotal);
   const grandTotal = itemsTotal + shippingFee;
   const shippingGap = SHIPPING_THRESHOLD - itemsTotal;
-  const loyalty = useLoyalty(isCartOpen);
 
   const selectedCustomerId = selectedCustomer?.customerId || "";
   const selectedStoreName = selectedCustomer?.store || "";
@@ -963,6 +961,7 @@ export const CartSheet = () => {
       triggerOrderSuccess(
         data.orderId,
         orderMode === "SELF" ? data.loyalty : null,
+        data.shipRound,
       );
       if (orderMode === "SELF") persistContact(contactInfo);
       if (orderMode === "ADMIN") {
@@ -1413,15 +1412,6 @@ export const CartSheet = () => {
         <div className={isAdmin
           ? "shrink-0 border-t border-black/[0.06] bg-zipdam-bg px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3 sm:px-6"
           : "shrink-0 border-t border-zipdam-border bg-zipdam-surface p-6 pb-[max(2.5rem,env(safe-area-inset-bottom))] md:pb-6"}>
-          {orderMode === "SELF" && loyalty && itemsTotal > 0 && (
-            <div className="mb-3">
-              <LoyaltyBar
-                loyalty={loyalty}
-                title={TH.loyaltyAfterOrder}
-                addAmount={itemsTotal}
-              />
-            </div>
-          )}
           <div className={isAdmin ? "mx-auto mb-3 max-w-2xl rounded-[24px] bg-white p-4 text-sm shadow-[0_12px_32px_rgba(24,24,24,0.04)]" : "mb-4 space-y-2 text-sm"}>
             <div className="flex justify-between text-zipdam-muted">
               <span>{TH.subtotal}</span>
