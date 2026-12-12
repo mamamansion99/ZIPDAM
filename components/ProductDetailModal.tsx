@@ -1,7 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Product } from '../types';
-import { formatTHB, TH } from '../lib/i18n';
+import { soldOutLabel, formatTHB, TH } from '../lib/i18n';
 import { tapScale } from '../lib/motion';
 import { useCart } from './CartContext';
 import { cn } from '../lib/tokens';
@@ -187,9 +187,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({ product,
               addToCart(product);
               onClose();
             }}
-            className="w-full h-12 bg-zipdam-gradient text-white rounded-2xl font-bold shadow-md shadow-zipdam-gold/30 hover:shadow-lg transition-shadow"
+            disabled={product.soldOut}
+            className="disabled:grayscale disabled:opacity-60 w-full h-12 bg-zipdam-gradient text-white rounded-2xl font-bold shadow-md shadow-zipdam-gold/30 hover:shadow-lg transition-shadow"
           >
-            {TH.add || 'เพิ่ม'}
+            {product.soldOut ? soldOutLabel() : TH.add}
           </motion.button>
         </div>
       </motion.div>

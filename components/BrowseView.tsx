@@ -65,6 +65,7 @@ export const BrowseView: React.FC<BrowseViewProps> = ({ products }) => {
     .filter(p => selectedSize === ALL_SIZES || sizeLabel(p) === selectedSize)
     .map((product, index) => ({ product, index }))
     .sort((a, b) =>
+      Number(!!a.product.soldOut) - Number(!!b.product.soldOut) ||
       (a.product.bestSellerRank ?? Infinity) - (b.product.bestSellerRank ?? Infinity) ||
       a.index - b.index)
     .map(({ product }) => product), [scopedProducts, selectedSize]);

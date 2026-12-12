@@ -35,7 +35,7 @@ const product = (SKU, Name) => ({
 // Best-seller SKUs from Apps Script become a 1-based rank on matching products.
 gasPayload = {
   ok: true,
-  catalog: [product("ONE-0028", "Onetouch 003"), product("ONE-0029", "Onetouch แฮปปี้")],
+  catalog: [product("ONE-0028", "Onetouch 003"), { ...product("ONE-0029", "Onetouch แฮปปี้"), soldOut: true }],
   bestSellers: ["ONE-0029", "GONE-0001"],
 };
 let res = createResponse();
@@ -43,6 +43,7 @@ await handler({ method: "GET" }, res);
 assert.equal(res.statusCode, 200);
 assert.equal(res.body.products[0].bestSellerRank, undefined);
 assert.equal(res.body.products[1].bestSellerRank, 1);
+assert.deepEqual(res.body.products.map(p => p.soldOut), [false, true]);
 
 // An older backend without bestSellers still serves the catalog unchanged.
 delete gasPayload.bestSellers;

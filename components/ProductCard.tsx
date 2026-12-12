@@ -4,7 +4,7 @@ import { Product } from '../types';
 import { cn } from '../lib/tokens';
 import { itemFadeUp, tapScale } from '../lib/motion';
 import { useCart } from './CartContext';
-import { TH, formatTHB } from '../lib/i18n';
+import { TH, soldOutLabel, formatTHB } from '../lib/i18n';
 import { useFavorites } from './FavoritesContext';
 import { ProductImage } from './ProductImage';
 import { currentPrice as priceOf, packLabel, sizeLabel } from '../lib/product';
@@ -29,9 +29,11 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
     <motion.div
       variants={itemFadeUp}
       onClick={() => onSelect?.(product)}
-      className="bg-white rounded-2xl p-3 shadow-sm border border-zipdam-border hover:border-zipdam-gold/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-zipdam-gold/10 transition-all duration-300 flex flex-col h-full relative overflow-hidden group cursor-pointer"
+      className={cn(product.soldOut && "grayscale opacity-60", "bg-white rounded-2xl p-3 shadow-sm border border-zipdam-border hover:border-zipdam-gold/40 hover:-translate-y-1 hover:shadow-lg hover:shadow-zipdam-gold/10 transition-all duration-300 flex flex-col h-full relative overflow-hidden group cursor-pointer")}
     >
-      {(isPromo || product.bestSellerRank) && (
+      {product.soldOut ? (
+        <span className="absolute top-3 left-3 z-10 rounded-full bg-gray-700 px-2 py-1 text-xs font-bold text-white">{soldOutLabel()}</span>
+      ) : (isPromo || product.bestSellerRank) && (
         <div className="absolute top-3 left-3 z-10 flex flex-col items-start gap-1">
           {isPromo && (
             <span className="bg-zipdam-danger text-white text-[10px] font-bold px-2 py-0.5 rounded-full shadow-sm">
@@ -136,6 +138,7 @@ export const ProductCard: React.FC<ProductCardProps> = ({ product, onSelect }) =
 
           <motion.button
             whileTap={tapScale}
+            disabled={product.soldOut}
             onClick={(e) => {
               e.stopPropagation();
               addToCart(product);

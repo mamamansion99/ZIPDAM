@@ -104,7 +104,7 @@ export default function LiffPage() {
   );
 
   return (
-    <CartProvider>
+    <CartProvider products={products} catalogReady={status === 'ready'}>
       <FavoritesProvider>
       <main className="min-h-screen pb-safe-area relative bg-zipdam-bg text-zipdam-text font-sans">
         <div className="mx-auto w-full max-w-md">

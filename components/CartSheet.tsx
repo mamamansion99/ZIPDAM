@@ -7,7 +7,7 @@ import {
   SHIPPING_THRESHOLD,
 } from "../lib/tokens";
 import { slideUpSheet, tapScale } from "../lib/motion";
-import { TH, formatTHB } from "../lib/i18n";
+import { soldOutLabel, TH, formatTHB } from "../lib/i18n";
 import {
   getLiffAuth,
   isExpiredLineTokenError,
@@ -75,12 +75,14 @@ export const CartSheet = () => {
     isCartOpen,
     setCartOpen,
     items,
+    catalogReady,
     updateQty,
     removeFromCart,
     itemsTotal: cartItemsTotal,
     clearCart,
     triggerOrderSuccess,
   } = useCart();
+  const cartBlocked = !catalogReady || items.some(item => item.soldOut);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [contactInfo, setContactInfo] = useState<ContactInfo>(EMPTY_CONTACT);
   const [selfContactInfo, setSelfContactInfo] =
@@ -904,7 +906,7 @@ export const CartSheet = () => {
   };
 
   const performCheckout = async () => {
-    if (!items.length || isSubmitting) return;
+    if (cartBlocked || !items.length || isSubmitting) return;
     if (orderMode === "ADMIN" && !selectedCustomer) {
       resetCustomerSelection();
       return;
@@ -1312,7 +1314,7 @@ export const CartSheet = () => {
                   <div>
                     <div className="flex justify-between items-start">
                       <h3 className={`${isAdmin ? "pr-2 text-[16px] font-semibold leading-snug tracking-[-0.01em]" : "font-semibold"} text-zipdam-text`}>
-                        {item.name}
+                        {item.name} {item.soldOut && soldOutLabel()}
                       </h3>
                       <span className={`${isAdmin ? "text-base text-zipdam-text" : "text-sm text-zipdam-gold"} font-bold`}>
                         {formatTHB(Math.round(priceOf(item) * item.qty))}
@@ -1364,6 +1366,7 @@ export const CartSheet = () => {
                         <input
                           type="number"
                           inputMode="numeric"
+                          disabled={!catalogReady || item.soldOut}
                           min={1}
                           step={1}
                           value={qtyDraft[item.id] ?? String(item.qty)}
@@ -1387,6 +1390,7 @@ export const CartSheet = () => {
                         </span>
                       )}
                       <button
+                        disabled={!catalogReady || item.soldOut}
                         onClick={() => updateQty(item.id, 1)}
                         aria-label={`เพิ่ม ${item.name}`}
                         className={`${isAdmin ? "h-9 w-9 rounded-full text-lg active:scale-90" : "h-9 w-9"} flex items-center justify-center text-zipdam-muted hover:text-zipdam-text`}
@@ -1445,7 +1449,7 @@ export const CartSheet = () => {
             className={isAdmin
               ? "mx-auto flex h-14 w-full max-w-2xl items-center justify-between rounded-[22px] bg-zipdam-text px-5 text-white shadow-[0_12px_28px_rgba(20,20,20,0.22)] transition-shadow disabled:cursor-not-allowed disabled:opacity-50"
               : "h-14 w-full rounded-xl bg-zipdam-gradient text-lg font-bold text-white shadow-lg shadow-zipdam-gold/20 transition-shadow hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-50"}
-            disabled={items.length === 0 || isSubmitting}
+            disabled={cartBlocked || items.length === 0 || isSubmitting}
             onClick={() => performCheckout()}
           >
             {isSubmitting ? (

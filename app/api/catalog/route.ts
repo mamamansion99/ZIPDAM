@@ -62,6 +62,7 @@ const normalizeProduct = (item: any) => {
 
   return {
     id: sku,
+    soldOut: item.soldOut === true,
     brand,
     name,
     size,

@@ -6,7 +6,7 @@ import { tapScale } from '../lib/motion';
 import { useCart } from './CartContext';
 import { useFavorites } from './FavoritesContext';
 import { ProductImage } from './ProductImage';
-import { TH, formatTHB } from '../lib/i18n';
+import { soldOutLabel, TH, formatTHB } from '../lib/i18n';
 import { getLiffAuth } from '../lib/liffAuth';
 import { currentPrice, findProduct, OrderedItem, packLabel, sizeLabel } from '../lib/product';
 import { Product } from '../types';
@@ -88,10 +88,11 @@ export const ReorderRow: React.FC<ReorderRowProps> = ({ products }) => {
       if (isFavorite(p) && !ordered.some(o => o.id === p.id)) ordered.push(p);
     });
 
-    return ordered.slice(0, 10);
+    return ordered.slice(0, 10).sort((a, b) => Number(!!a.soldOut) - Number(!!b.soldOut));
   }, [frequent, products, isFavorite]);
 
   const qtyInCart = (product: Product) => items.find(i => i.id === product.id)?.qty || 0;
+  const lastOrderSoldOut = lastOrderLines.some(line => line.product.soldOut);
   const lastOrderTotal = lastOrderLines.reduce((sum, line) => sum + currentPrice(line.product) * line.qty, 0);
   const lastOrderPieces = lastOrderLines.reduce((sum, line) => sum + line.qty, 0);
   const lastOrderInCart = lastOrderLines.length > 0 &&
@@ -148,13 +149,14 @@ export const ReorderRow: React.FC<ReorderRowProps> = ({ products }) => {
           ) : (
             <motion.button
               whileTap={tapScale}
+              disabled={lastOrderSoldOut}
               onClick={addLastOrder}
               className="mt-3 md:mt-0 w-full md:w-auto md:shrink-0 md:px-8 h-12 rounded-xl bg-zipdam-gradient text-white font-bold shadow-md shadow-zipdam-gold/30 flex items-center justify-center gap-2"
             >
               <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 2l4 4-4 4M3 11v-1a4 4 0 014-4h14M7 22l-4-4 4-4m14-5v1a4 4 0 01-4 4H3" />
               </svg>
-              {TH.lastOrderAddAll}
+              {lastOrderSoldOut ? soldOutLabel() : TH.lastOrderAddAll}
             </motion.button>
           )}
         </section>
@@ -173,12 +175,12 @@ export const ReorderRow: React.FC<ReorderRowProps> = ({ products }) => {
               return (
                 <div
                   key={product.id}
-                  className="shrink-0 w-[128px] bg-white rounded-2xl border border-zipdam-border shadow-sm p-2 flex flex-col"
+                  className={`${product.soldOut ? "grayscale opacity-60" : ""} shrink-0 w-[128px] bg-white rounded-2xl border border-zipdam-border shadow-sm p-2 flex flex-col`}
                 >
                   <ProductImage product={product} className="aspect-square w-full rounded-xl mb-2" />
 
                   <p className="text-[11px] font-semibold text-zipdam-text leading-tight line-clamp-2 min-h-[2.4em]">
-                    {product.name}
+                    {product.name} {product.soldOut && soldOutLabel()}
                   </p>
                   <p className="text-[10px] text-zipdam-muted mb-2">{sizeLabel(product) || packLabel(product)}</p>
 
@@ -188,6 +190,7 @@ export const ReorderRow: React.FC<ReorderRowProps> = ({ products }) => {
                     </span>
                     <motion.button
                       whileTap={tapScale}
+                      disabled={product.soldOut}
                       onClick={() => addToCart(product)}
                       aria-label={`${TH.add} ${product.name}`}
                       className={

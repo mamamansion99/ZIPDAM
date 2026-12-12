@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { slideUpSheet, tapScale } from '../lib/motion';
-import { TH, formatTHB } from '../lib/i18n';
+import { soldOutLabel, TH, formatTHB } from '../lib/i18n';
 import { useCart } from './CartContext';
 import { useFavorites } from './FavoritesContext';
 import {
@@ -308,7 +308,7 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
                               <ProductImage product={product} className="w-12 h-12 shrink-0 rounded-lg" />
                               <div className="flex-1 min-w-0">
                                 <p className="text-sm font-semibold text-zipdam-text truncate">
-                                  {product.name}
+                                  {product.name} {product.soldOut && soldOutLabel()}
                                 </p>
                                 <p className="text-[11px] text-zipdam-muted">
                                   {sizeLabel(product) || packLabel(product)} • {formatTHB(currentPrice(product))}
@@ -325,6 +325,7 @@ export const ProfileSheet: React.FC<ProfileSheetProps> = ({
                               </button>
                               <motion.button
                                 whileTap={tapScale}
+                                disabled={product.soldOut}
                                 onClick={() => addToCart(product)}
                                 aria-label={`${TH.add} ${product.name}`}
                                 className="w-11 h-11 shrink-0 rounded-full bg-zipdam-gradient text-white flex items-center justify-center shadow-sm"

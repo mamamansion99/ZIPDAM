@@ -1,4 +1,5 @@
 export interface Product {
+  soldOut?: boolean;
   id: string;
   brand: 'Onetouch' | 'Okamoto' | 'Durex';
   name: string;

@@ -16,6 +16,7 @@ interface OrderSuccessState {
 
 interface CartContextType {
   items: CartItem[];
+  catalogReady: boolean;
   addToCart: (product: Product, qty?: number) => void;
   removeFromCart: (productId: string) => void;
   updateQty: (productId: string, delta: number) => void;
@@ -35,8 +36,12 @@ const CartContext = createContext<CartContextType | undefined>(undefined);
 const CART_STORAGE_KEY = "zipdam_cart_items";
 const RESUME_CART_KEY = "zipdam_resume_cart";
 
-export function CartProvider({ children }: { children?: React.ReactNode }) {
-  const [items, setItems] = useState<CartItem[]>([]);
+export function CartProvider({ children, products, catalogReady }: { children?: React.ReactNode; products: Product[]; catalogReady: boolean }) {
+  const [storedItems, setItems] = useState<CartItem[]>([]);
+  const soldOutIds = useMemo(() => new Set(products.filter(p => p.soldOut).map(p => p.id)), [products]);
+  const items = useMemo(() => storedItems.map(item => ({
+    ...item, soldOut: soldOutIds.has(item.id),
+  })), [storedItems, soldOutIds]);
   const [cartHydrated, setCartHydrated] = useState(false);
   const [isCartOpen, setCartOpen] = useState(false);
   const [lastAddedId, setLastAddedId] = useState<string | null>(null);
@@ -88,6 +93,7 @@ export function CartProvider({ children }: { children?: React.ReactNode }) {
   }, [lastAddedId]);
 
   const addToCart = (product: Product, qty = 1) => {
+    if (!catalogReady || product.soldOut || soldOutIds.has(product.id)) return;
     setItems(prev => {
       const existing = prev.find(i => i.id === product.id);
       if (existing) {
@@ -103,6 +109,7 @@ export function CartProvider({ children }: { children?: React.ReactNode }) {
   };
 
   const updateQty = (productId: string, delta: number) => {
+    if (delta > 0 && (!catalogReady || soldOutIds.has(productId))) return;
     setItems(prev => {
       return prev.map(i => {
         if (i.id === productId) {
@@ -134,6 +141,7 @@ export function CartProvider({ children }: { children?: React.ReactNode }) {
   return (
     <CartContext.Provider value={{
       items,
+      catalogReady,
       addToCart,
       removeFromCart,
       updateQty,

@@ -1,4 +1,7 @@
+export const EN = { soldOut: "Sold out" };
+
 export const TH = {
+  soldOut: "หมด",
   greeting: "สวัสดี",
   searchPlaceholder: "ค้นหาสินค้า / คุณสมบัติ / แบรนด์...",
   tabQuick: "สั่งไว",
@@ -85,6 +88,9 @@ export const TH = {
   loyaltyNow: "ยอดสะสมตอนนี้",
   loyaltyReached: "ครบแล้ว",
 };
+
+export const soldOutLabel = () =>
+  typeof navigator !== "undefined" && /^en\b/i.test(navigator.language) ? EN.soldOut : TH.soldOut;
 
 export const formatTHB = (amount: number) => {
   return new Intl.NumberFormat('th-TH', { 

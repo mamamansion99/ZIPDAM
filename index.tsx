@@ -114,7 +114,7 @@ function App() {
   );
 
   return (
-    <CartProvider>
+    <CartProvider products={products} catalogReady={status === 'ready'}>
       <FavoritesProvider>
       <main className="min-h-screen pb-24 relative bg-zipdam-bg font-sans text-zipdam-text">
         <Header

@@ -61,6 +61,7 @@ export default async function handler(req, res) {
 
     return {
       id: sku,
+      soldOut: item.soldOut === true,
       brand,
       name,
       size,
