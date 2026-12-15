@@ -44,6 +44,9 @@ export default async function handler(req, res) {
         "admin_directory",
         "admin_order",
         "admin_store_prices",
+        "admin_giveaway",
+        "admin_giveaway_list",
+        "admin_giveaway_cancel",
       ].includes(action)
     ) {
       res.status(400).json({ ok: false, error: "Invalid admin action" });
@@ -74,6 +77,30 @@ export default async function handler(req, res) {
     if (action === "admin_store_prices") {
       payload.selectedCustomerId = body?.selectedCustomerId || "";
       payload.store = body?.store || "";
+    }
+
+    if (action === "admin_giveaway") {
+      const cart = Array.isArray(body?.cart)
+        ? body.cart.map((item) => ({
+            SKU: item?.SKU || item?.id || "",
+            Brand: item?.Brand || item?.brand || "",
+            Size: item?.Size || item?.size || "",
+            Name: item?.Name || item?.name || "",
+            qty: item?.qty ?? item?.quantity ?? 0,
+          }))
+        : [];
+      if (!cart.length) {
+        res.status(400).json({ ok: false, error: "Cart is empty" });
+        return;
+      }
+      payload.cart = cart;
+      payload.selectedCustomerId = body?.selectedCustomerId || "";
+      payload.store = body?.store || "";
+      payload.note = body?.note || "";
+    }
+
+    if (action === "admin_giveaway_cancel") {
+      payload.orderId = body?.orderId || "";
     }
 
     if (action === "admin_order") {

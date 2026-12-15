@@ -6,9 +6,11 @@ type HeaderProps = {
   displayName?: string;
   pictureUrl?: string;
   onProfileClick?: () => void;
+  /** แอดมินเท่านั้น: เปิดหน้าแจกของฟรี */
+  onGiveawayClick?: () => void;
 };
 
-export const Header = ({ displayName, pictureUrl, onProfileClick }: HeaderProps) => {
+export const Header = ({ displayName, pictureUrl, onProfileClick, onGiveawayClick }: HeaderProps) => {
   const name = displayName || TH.guestName;
   return (
     <header className="sticky top-0 z-30 bg-white/80 backdrop-blur-md pt-4 pb-2 transition-all border-b border-zipdam-border/50">
@@ -38,6 +40,18 @@ export const Header = ({ displayName, pictureUrl, onProfileClick }: HeaderProps)
              <span className="text-sm font-bold text-zipdam-text -mt-0.5">{name}</span>
           </div>
         </button>
+        {onGiveawayClick && (
+          <button
+            type="button"
+            onClick={onGiveawayClick}
+            className="flex items-center gap-1.5 rounded-full border border-zipdam-border bg-white px-3 py-1.5 text-xs font-semibold text-zipdam-text shadow-sm hover:border-zipdam-gold/50"
+          >
+            <svg className="h-4 w-4 text-zipdam-gold" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M20 12v9H4v-9M2 7h20v5H2zM12 21V7M12 7H7.5a2.5 2.5 0 010-5C11 2 12 7 12 7zm0 0h4.5a2.5 2.5 0 000-5C13 2 12 7 12 7z" />
+            </svg>
+            แจกของ
+          </button>
+        )}
       </div>
     </header>
   );

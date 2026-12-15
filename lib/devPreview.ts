@@ -91,6 +91,21 @@ function answer(path: string, body: any): unknown {
         return { ok: true, prices: { 'ONE-0029': { unitPrice: 85, orderId: 'PREVIEW' } } };
       }
       if (body.action === 'admin_order') return { ok: true, orderId: 'PREVIEW-ADMIN' };
+      if (body.action === 'admin_giveaway') {
+        const units = (body.cart || []).reduce((sum: number, item: any) => sum + Number(item.qty || 0), 0);
+        return { ok: true, orderId: 'PREVIEW-GIFT', units, cost: units * 10 };
+      }
+      if (body.action === 'admin_giveaway_list') {
+        return {
+          ok: true,
+          month: { month: '2026-12', units: 7, cost: 84 },
+          recent: [
+            { orderId: 'PREVIEW-G2', createdAt: new Date().toISOString(), who: '', cancelled: false, canCancel: true, items: [{ SKU: 'ONE-0029', Name: 'Onetouch แฮปปี้', qty: 3 }], units: 3, cost: 36 },
+            { orderId: 'PREVIEW-G1', createdAt: '2026-12-10T07:00:00.000Z', who: 'คนที่ 1 · ร้านตัวอย่าง A', cancelled: false, canCancel: false, items: [{ SKU: 'DUR-0058', Name: 'ดูเร็กซ์ แอรี่ (กล่องเล็ก)', qty: 4 }], units: 4, cost: 48 },
+          ],
+        };
+      }
+      if (body.action === 'admin_giveaway_cancel') return { ok: true, orderId: body.orderId };
       return { ok: true, isAdmin: admin };
     }
     case '/api/order': {

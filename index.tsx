@@ -10,6 +10,8 @@ import { Toast } from './components/Toast';
 import { CartSheet } from './components/CartSheet';
 import { OrderSuccess } from './components/OrderSuccess';
 import { ProfileSheet } from './components/ProfileSheet';
+import { GiveawaySheet } from './components/GiveawaySheet';
+import { readCachedAdminStatus } from './lib/adminStatus';
 import { TH } from './lib/i18n';
 import { Product } from './types';
 import { getLiffAuth, initializeLiffAuth } from './lib/liffAuth';
@@ -24,6 +26,19 @@ function App() {
   const [status, setStatus] = useState<CatalogStatus>('loading');
   const [profile, setProfile] = useState<{ displayName?: string; pictureUrl?: string }>({});
   const [profileOpen, setProfileOpen] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(readCachedAdminStatus);
+  const [giveawayOpen, setGiveawayOpen] = useState(false);
+
+  // CartSheet ตรวจสิทธิ์แอดมินตอนโหลดแล้วส่ง event นี้ — ใช้ผลเดียวกันแสดงปุ่มแจกของ
+  useEffect(() => {
+    const sync = () => setIsAdmin(readCachedAdminStatus());
+    window.addEventListener('zipdam-admin-change', sync);
+    window.addEventListener('storage', sync);
+    return () => {
+      window.removeEventListener('zipdam-admin-change', sync);
+      window.removeEventListener('storage', sync);
+    };
+  }, []);
 
   useEffect(() => {
     const existing = getLiffAuth();
@@ -121,6 +136,7 @@ function App() {
           displayName={profile.displayName}
           pictureUrl={profile.pictureUrl}
           onProfileClick={() => setProfileOpen(true)}
+          onGiveawayClick={isAdmin && status === 'ready' ? () => setGiveawayOpen(true) : undefined}
         />
         <div className={PAGE_WIDTH}>
 
@@ -147,6 +163,9 @@ function App() {
           displayName={profile.displayName}
           pictureUrl={profile.pictureUrl}
         />
+        {isAdmin && (
+          <GiveawaySheet open={giveawayOpen} onClose={() => setGiveawayOpen(false)} products={products} />
+        )}
       </main>
       </FavoritesProvider>
     </CartProvider>
