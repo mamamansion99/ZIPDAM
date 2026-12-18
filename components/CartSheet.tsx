@@ -118,7 +118,7 @@ export const CartSheet = () => {
   const productListScrollY = useRef(0);
   const prefersReducedMotion = useReducedMotion();
   // Admin orders for shops/hotels can carry a negotiated price per item.
-  // priceDraft holds what the admin typed; lastPrices is what this shop paid last time.
+  // priceDraft holds what the admin typed; lastPrices is what this customer paid last time.
   const [priceDraft, setPriceDraft] = useState<Record<string, string>>({});
   const [lastPrices, setLastPrices] = useState<Record<string, number>>({});
   const [pricesLoading, setPricesLoading] = useState(false);
@@ -1342,7 +1342,7 @@ export const CartSheet = () => {
                           />
                         </label>
                         {lastPrices[item.id] ? (
-                          <span className="text-zipdam-gold">ร้านนี้ครั้งก่อน ฿{lastPrices[item.id]}</span>
+                          <span className="text-zipdam-gold">คนนี้ครั้งก่อน ฿{lastPrices[item.id]}</span>
                         ) : pricesLoading ? (
                           <span className="text-zipdam-muted">กำลังดูราคาเดิม…</span>
                         ) : null}
